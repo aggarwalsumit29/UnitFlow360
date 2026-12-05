@@ -118,6 +118,32 @@
                     </Grid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Customers / Parties" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel><TextBlock Text="Customer / Party Master" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Manage customer contacts, discounts, transporters and price-list references." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="Edit Selected" Click="EditParty_Click" Padding="14,8" Margin="0,0,8,0"/><Button Content="＋ New Customer" Click="NewParty_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0"/></StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,10"><TextBox x:Name="PartySearchBox" Width="360" Height="34" Padding="8" VerticalContentAlignment="Center" HorizontalAlignment="Left" ToolTip="Search code, name or phone" TextChanged="PartySearch_TextChanged"/><ComboBox x:Name="PartyStatusFilter" Width="180" Height="34" Margin="10,0,0,0" SelectionChanged="PartyStatus_SelectionChanged"><ComboBoxItem Content="Active parties" IsSelected="True"/><ComboBoxItem Content="All parties"/></ComboBox><Button Content="Refresh" Click="RefreshParties_Click" Margin="10,0,0,0" Padding="12,6"/></DockPanel>
+                    <DataGrid x:Name="PartiesGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="110"/><DataGridTextColumn Header="Party Name" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130"/><DataGridTextColumn Header="GSTIN" Binding="{Binding GstNumber}" Width="150"/><DataGridTextColumn Header="Discount %" Binding="{Binding DefaultDiscountPercent}" Width="100"/><DataGridTextColumn Header="Transporter" Binding="{Binding TransporterName}" Width="150"/><DataGridTextColumn Header="Price List" Binding="{Binding PriceListName}" Width="130"/><DataGridTextColumn Header="Status" Binding="{Binding IsActive}" Width="75"/></DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Suppliers" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel><TextBlock Text="Supplier Master" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Maintain supplier contacts, payment terms and expected delivery lead times." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="Edit Selected" Click="EditSupplier_Click" Padding="14,8" Margin="0,0,8,0"/><Button Content="＋ New Supplier" Click="NewSupplier_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0"/></StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,10"><TextBox x:Name="SupplierSearchBox" Width="360" Height="34" Padding="8" VerticalContentAlignment="Center" HorizontalAlignment="Left" ToolTip="Search code, name or phone" TextChanged="SupplierSearch_TextChanged"/><ComboBox x:Name="SupplierStatusFilter" Width="180" Height="34" Margin="10,0,0,0" SelectionChanged="SupplierStatus_SelectionChanged"><ComboBoxItem Content="Active suppliers" IsSelected="True"/><ComboBoxItem Content="All suppliers"/></ComboBox><Button Content="Refresh" Click="RefreshSuppliers_Click" Margin="10,0,0,0" Padding="12,6"/></DockPanel>
+                    <DataGrid x:Name="SuppliersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="110"/><DataGridTextColumn Header="Supplier Name" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="Contact" Binding="{Binding ContactPerson}" Width="140"/><DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130"/><DataGridTextColumn Header="GSTIN" Binding="{Binding GstNumber}" Width="150"/><DataGridTextColumn Header="Payment Terms" Binding="{Binding PaymentTerms}" Width="130"/><DataGridTextColumn Header="Lead Days" Binding="{Binding ExpectedLeadTimeDays}" Width="90"/><DataGridTextColumn Header="Status" Binding="{Binding IsActive}" Width="75"/></DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <Border Grid.Row="2" Background="White" Padding="18,9">

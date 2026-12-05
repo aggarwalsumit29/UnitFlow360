@@ -1,19 +1,19 @@
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Controls;\nusing UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
 
 public partial class MainWindow : Window
 {
-    private readonly ItemMasterService _service = new();
+    private readonly ItemMasterService _service = new();\n    private readonly PartySupplierMasterService _partyService = new();
     private int? _selectedCategoryId;
 
     public MainWindow()
     {
         InitializeComponent();
         LoadItems();
-        LoadCategories();
+        LoadCategories();\n        LoadParties();\n        LoadSuppliers();
     }
 
     private void LoadItems()
@@ -124,7 +124,58 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+
+    private void LoadParties()
+    {
+        if (PartiesGrid is null) return;
+        var all = (PartyStatusFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() == "All parties";
+        PartiesGrid.ItemsSource = _partyService.GetParties(PartySearchBox?.Text, all);
+    }
+
+    private void LoadSuppliers()
+    {
+        if (SuppliersGrid is null) return;
+        var all = (SupplierStatusFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() == "All suppliers";
+        SuppliersGrid.ItemsSource = _partyService.GetSuppliers(SupplierSearchBox?.Text, all);
+    }
+
+    private void PartySearch_TextChanged(object sender, TextChangedEventArgs e) => LoadParties();
+    private void PartyStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadParties();
+    private void RefreshParties_Click(object sender, RoutedEventArgs e) => LoadParties();
+    private void SupplierSearch_TextChanged(object sender, TextChangedEventArgs e) => LoadSuppliers();
+    private void SupplierStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadSuppliers();
+    private void RefreshSuppliers_Click(object sender, RoutedEventArgs e) => LoadSuppliers();
+
+    private void NewParty_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PartyEditorWindow { Owner = this }.ShowDialog() == true) LoadParties();
+    }
+
+    private void EditParty_Click(object sender, RoutedEventArgs e)
+    {
+        if (PartiesGrid.SelectedItem is not Party party)
+        {
+            MessageBox.Show("Select a customer / party to edit.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (new PartyEditorWindow(party) { Owner = this }.ShowDialog() == true) LoadParties();
+    }
+
+    private void NewSupplier_Click(object sender, RoutedEventArgs e)
+    {
+        if (new SupplierEditorWindow { Owner = this }.ShowDialog() == true) LoadSuppliers();
+    }
+
+    private void EditSupplier_Click(object sender, RoutedEventArgs e)
+    {
+        if (SuppliersGrid.SelectedItem is not Supplier supplier)
+        {
+            MessageBox.Show("Select a supplier to edit.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (new SupplierEditorWindow(supplier) { Owner = this }.ShowDialog() == true) LoadSuppliers();
+    }
+\n    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // Selection is used by the Edit and Deactivate actions.
     }
