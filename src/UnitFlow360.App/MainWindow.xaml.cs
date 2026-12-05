@@ -73,9 +73,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(
-            $"Deactivate item {selected.Code} - {selected.Name}?
-
-The item will remain in the database; it will not be permanently deleted.",
+            $"Deactivate item {selected.Code} - {selected.Name}?\n\nThe item will remain in the database; it will not be permanently deleted.",
             "Confirm deactivation", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (answer != MessageBoxResult.Yes) return;
