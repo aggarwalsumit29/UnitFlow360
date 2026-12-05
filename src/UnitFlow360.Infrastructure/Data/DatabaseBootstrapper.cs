@@ -25,6 +25,6 @@ public static class DatabaseBootstrapper
     public static void InitializeDatabase()
     {
         using var db = CreateDbContext();
-        db.Database.EnsureCreated();
+        db.Database.Migrate();
     }
 }
