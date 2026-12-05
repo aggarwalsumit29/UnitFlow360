@@ -1,0 +1,42 @@
+<Window x:Class="UnitFlow360.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360" Height="650" Width="1100"
+        MinHeight="500" MinWidth="850"
+        WindowStartupLocation="CenterScreen">
+    <Grid Background="#F4F6F8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#17324D" Padding="24,18">
+            <StackPanel>
+                <TextBlock Text="UnitFlow360" Foreground="White"
+                           FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock Text="Manufacturing &amp; Business Management"
+                           Foreground="#D7E3EE" FontSize="13" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="28">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Welcome to UnitFlow360"
+                           FontSize="28" FontWeight="SemiBold"
+                           Foreground="#17324D" HorizontalAlignment="Center"/>
+                <TextBlock Text="Your application foundation is ready."
+                           FontSize="16" Foreground="#526273"
+                           Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="Dashboard and business modules will be added milestone by milestone."
+                           FontSize="13" Foreground="#718096"
+                           Margin="0,8,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="2" Background="White" Padding="16,10">
+            <TextBlock Text="Offline desktop edition • Local database"
+                       Foreground="#667788" FontSize="12"/>
+        </Border>
+    </Grid>
+</Window>
