@@ -1,42 +1,133 @@
 <Window x:Class="UnitFlow360.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="UnitFlow360" Height="650" Width="1100"
-        MinHeight="500" MinWidth="850"
-        WindowStartupLocation="CenterScreen">
-    <Grid Background="#F4F6F8">
+        Title="UnitFlow360 - Item Master" Height="780" Width="1280"
+        MinHeight="650" MinWidth="1000"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F6FA">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-
-        <Border Grid.Row="0" Background="#17324D" Padding="24,18">
-            <StackPanel>
-                <TextBlock Text="UnitFlow360" Foreground="White"
-                           FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock Text="Manufacturing &amp; Business Management"
-                           Foreground="#D7E3EE" FontSize="13" Margin="0,4,0,0"/>
-            </StackPanel>
+        <Border Grid.Row="0" Background="#17324D" Padding="24,16">
+            <DockPanel>
+                <StackPanel>
+                    <TextBlock Text="UnitFlow360" Foreground="White" FontSize="25" FontWeight="SemiBold"/>
+                    <TextBlock Text="Manufacturing &amp; Business Management" Foreground="#D7E3EE" FontSize="12" Margin="0,3,0,0"/>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="MASTER MANAGEMENT  /  ITEM MASTER" Foreground="#D7E3EE" VerticalAlignment="Center" FontSize="12"/>
+            </DockPanel>
         </Border>
 
-        <Grid Grid.Row="1" Margin="28">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <TextBlock Text="Welcome to UnitFlow360"
-                           FontSize="28" FontWeight="SemiBold"
-                           Foreground="#17324D" HorizontalAlignment="Center"/>
-                <TextBlock Text="Your application foundation is ready."
-                           FontSize="16" Foreground="#526273"
-                           Margin="0,12,0,0" HorizontalAlignment="Center"/>
-                <TextBlock Text="Dashboard and business modules will be added milestone by milestone."
-                           FontSize="13" Foreground="#718096"
-                           Margin="0,8,0,0" HorizontalAlignment="Center"/>
-            </StackPanel>
-        </Grid>
+        <TabControl Grid.Row="1" Margin="22" Background="Transparent">
+            <TabItem Header="Items" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Item Master" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                            <TextBlock Text="Create and maintain the materials, products and components used by your unit." Foreground="#667788" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Button DockPanel.Dock="Right" Content="＋  New Item" Click="NewItem_Click" Padding="18,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                    </DockPanel>
 
-        <Border Grid.Row="2" Background="White" Padding="16,10">
-            <TextBlock Text="Offline desktop edition • Local database"
-                       Foreground="#667788" FontSize="12"/>
+                    <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="220"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ItemSearchBox" Grid.Column="0" Height="34" VerticalContentAlignment="Center" Padding="9" 
+                                     ToolTip="Search by item code or name" TextChanged="ItemSearch_TextChanged"/>
+                            <ComboBox x:Name="ItemStatusFilter" Grid.Column="1" Margin="10,0,0,0" Height="34" VerticalContentAlignment="Center" SelectionChanged="ItemStatusFilter_SelectionChanged">
+                                <ComboBoxItem Content="Active items" IsSelected="True"/>
+                                <ComboBoxItem Content="Inactive items"/>
+                                <ComboBoxItem Content="All items"/>
+                            </ComboBox>
+                            <Button Grid.Column="2" Content="Refresh" Click="RefreshItems_Click" Margin="10,0,0,0" Padding="14,6"/>
+                        </Grid>
+                    </Border>
+
+                    <DataGrid x:Name="ItemsGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              Background="White" BorderBrush="#DCE4EC" RowHeight="38"
+                              SelectionChanged="ItemsGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Item Code" Binding="{Binding Code}" Width="150"/>
+                            <DataGridTextColumn Header="Item Name" Binding="{Binding Name}" Width="2*"/>
+                            <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="180"/>
+                            <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" Width="100"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Categories" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,16">
+                        <TextBlock Text="Item Categories" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                        <TextBlock Text="Organise items into categories. Categories containing items cannot be deleted." Foreground="#667788" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="340"/>
+                        </Grid.ColumnDefinitions>
+                        <DataGrid x:Name="CategoriesGrid" Grid.Column="0" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  Background="White" BorderBrush="#DCE4EC" RowHeight="38"
+                                  SelectionChanged="CategoriesGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Category" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*"/>
+                                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110"/>
+                                <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="80"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="18" Margin="14,0,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="CategoryFormTitle" Text="Add Category" FontSize="18" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,16"/>
+                                <TextBlock Text="Category name *" Foreground="#425466" Margin="0,0,0,5"/>
+                                <TextBox x:Name="CategoryNameBox" Height="34" Padding="8" MaxLength="100"/>
+                                <TextBlock Text="Description" Foreground="#425466" Margin="0,14,0,5"/>
+                                <TextBox x:Name="CategoryDescriptionBox" Height="85" Padding="8" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="500"/>
+                                <CheckBox x:Name="CategoryActiveCheck" Content="Active" IsChecked="True" Margin="0,14,0,18"/>
+                                <Button Content="Save Category" Click="SaveCategory_Click" Padding="12,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                                <Button Content="New / Clear" Click="NewCategory_Click" Padding="12,8" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2" Background="White" Padding="18,9">
+            <DockPanel>
+                <TextBlock Text="Offline desktop edition  •  Data stored securely on this computer" Foreground="#667788" FontSize="12"/>
+                <TextBlock DockPanel.Dock="Right" Text="UnitFlow360" Foreground="#17324D" FontWeight="SemiBold" FontSize="12"/>
+            </DockPanel>
         </Border>
     </Grid>
+
+    <Window.Resources>
+        <Style TargetType="TabItem">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Window.Resources>
 </Window>
