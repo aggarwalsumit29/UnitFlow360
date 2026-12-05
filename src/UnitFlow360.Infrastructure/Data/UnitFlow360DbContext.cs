@@ -10,6 +10,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Party> Parties => Set<Party>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,6 +70,38 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.GstNumber).HasMaxLength(20);
             entity.Property(x => x.PaymentTerms).HasMaxLength(100);
             entity.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<SalesOrder>(entity =>
+        {
+            entity.ToTable("SalesOrders");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OrderNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyCodeSnapshot).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyNameSnapshot).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => x.OrderNumber).IsUnique();
+            entity.HasIndex(x => new { x.PartyId, x.OrderDate });
+            entity.HasOne(x => x.Party).WithMany()
+                .HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SalesOrderLine>(entity =>
+        {
+            entity.ToTable("SalesOrderLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            entity.Property(x => x.DiscountPercent).HasPrecision(5, 2);
+            entity.HasOne(x => x.SalesOrder).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Item).WithMany()
+                .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.SalesOrderId);
         });
     }
 }
