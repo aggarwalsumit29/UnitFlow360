@@ -58,5 +58,47 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         {
             b.Navigation("Items");
         });
+
+        modelBuilder.Entity("UnitFlow360.Core.Entities.Party", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("BillingAddress").HasMaxLength(500).HasColumnType("TEXT");
+            b.Property<string>("Code").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<decimal>("DefaultDiscountPercent").HasPrecision(5, 2).HasColumnType("TEXT");
+            b.Property<string>("ContactPerson").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Email").HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<bool>("IsActive").HasColumnType("INTEGER");
+            b.Property<string>("GstNumber").HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("Phone").HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("PriceListName").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("ShippingAddress").HasMaxLength(500).HasColumnType("TEXT");
+            b.Property<string>("TransporterName").HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("Code").IsUnique();
+            b.ToTable("Parties");
+        });
+
+        modelBuilder.Entity("UnitFlow360.Core.Entities.Supplier", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("Address").HasMaxLength(500).HasColumnType("TEXT");
+            b.Property<string>("Code").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<string>("ContactPerson").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Email").HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<int?>("ExpectedLeadTimeDays").HasColumnType("INTEGER");
+            b.Property<string>("GstNumber").HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<bool>("IsActive").HasColumnType("INTEGER");
+            b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("PaymentTerms").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Phone").HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("Code").IsUnique();
+            b.ToTable("Suppliers");
+        });
     }
 }
