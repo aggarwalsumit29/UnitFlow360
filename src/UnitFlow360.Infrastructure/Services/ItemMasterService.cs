@@ -5,7 +5,7 @@ using UnitFlow360.Infrastructure.Data;
 namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record ItemListRow(int Id, string Code, string Name, string CategoryName, string UnitOfMeasure, string Status, string? Description);
-public sealed record CategoryListRow(int Id, string Name, string? Description, string Status, int ItemCount);
+public sealed record CategoryOption(int Id, string Name);\npublic sealed record CategoryListRow(int Id, string Name, string? Description, string Status, int ItemCount);
 
 public sealed class ItemMasterService
 {
@@ -39,11 +39,11 @@ public sealed class ItemMasterService
             .ToList();
     }
 
-    public IReadOnlyList<(int Id, string Name)> GetActiveCategories()
+    public IReadOnlyList<CategoryOption> GetActiveCategories()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
         return db.ItemCategories.AsNoTracking().Where(x => x.IsActive)
-            .OrderBy(x => x.Name).Select(x => new ValueTuple<int, string>(x.Id, x.Name)).ToList();
+            .OrderBy(x => x.Name).Select(x => new CategoryOption(x.Id, x.Name)).ToList();
     }
 
     public Item? GetItem(int id)
