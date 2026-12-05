@@ -18,7 +18,7 @@ public sealed class ItemMasterPersistenceTests
             .Options;
 
         await using var db = new UnitFlow360DbContext(options);
-        await db.Database.EnsureCreatedAsync();
+        await db.Database.MigrateAsync();
 
         var category = new ItemCategory { Name = "Raw Material" };
         db.ItemCategories.Add(category);
@@ -48,7 +48,7 @@ public sealed class ItemMasterPersistenceTests
             .Options;
 
         await using var db = new UnitFlow360DbContext(options);
-        await db.Database.EnsureCreatedAsync();
+        await db.Database.MigrateAsync();
         var category = new ItemCategory { Name = "Components" };
         db.ItemCategories.Add(category);
         await db.SaveChangesAsync();
@@ -72,7 +72,7 @@ public sealed class ItemMasterPersistenceTests
         int categoryId;
         await using (var setupDb = new UnitFlow360DbContext(options))
         {
-            await setupDb.Database.EnsureCreatedAsync();
+            await setupDb.Database.MigrateAsync();
             var category = new ItemCategory { Name = "Finished Goods" };
             setupDb.ItemCategories.Add(category);
             await setupDb.SaveChangesAsync();
