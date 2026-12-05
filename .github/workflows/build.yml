@@ -15,7 +15,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out main branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.0.3
         with:
           ref: main
 
