@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="UnitFlow360.App/UnitFlow360.App.csproj" />
+  <Project Path="UnitFlow360.Core/UnitFlow360.Core.csproj" />
+  <Project Path="UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj" />
+</Solution>
