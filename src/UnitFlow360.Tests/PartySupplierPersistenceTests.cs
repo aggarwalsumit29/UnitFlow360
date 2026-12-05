@@ -22,7 +22,7 @@ public sealed class PartySupplierPersistenceTests
     public async Task Party_can_store_discount_transporter_and_price_list()
     {
         var (connection, options) = await CreateDatabase();
-        await using (connection)
+        await using var keepAlive = connection;
         await using (var db = new UnitFlow360DbContext(options))
         {
             db.Parties.Add(new Party
@@ -44,7 +44,7 @@ public sealed class PartySupplierPersistenceTests
     public async Task Supplier_can_store_lead_time_and_payment_terms()
     {
         var (connection, options) = await CreateDatabase();
-        await using (connection)
+        await using var keepAlive = connection;
         await using (var db = new UnitFlow360DbContext(options))
         {
             db.Suppliers.Add(new Supplier
