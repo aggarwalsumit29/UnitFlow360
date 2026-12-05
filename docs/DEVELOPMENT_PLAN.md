@@ -1,0 +1,93 @@
+# UnitFlow360 Development Plan
+
+## Milestone 0 — Foundation
+
+- [x] Confirm single-user, single-computer operating model.
+- [x] Select C#, WPF, .NET 10 LTS, EF Core, and SQLite.
+- [x] Define public-repository data-safety rules.
+- [ ] Create solution and project structure.
+- [ ] Add automated build and test workflow.
+
+**Acceptance:** the solution restores, builds, and runs on a supported Windows development machine; CI can build and run tests.
+
+## Milestone 1 — Application shell and data foundation
+
+- Main window and navigation shell.
+- Centralized application-data path.
+- SQLite connection and database initialization.
+- EF Core migrations.
+- Logging and friendly error handling.
+- Backup and restore foundation.
+
+**Acceptance:** application starts without internet, initializes its local database, and does not store the database in the installation directory.
+
+## Milestone 2 — Master management
+
+- Items and categories.
+- Parties / customers.
+- Suppliers.
+- Units of measure.
+- Warehouses / stock locations.
+- Transporters.
+- Price lists and party discounts.
+
+**Acceptance:** masters can be created, searched, edited under controlled rules, and validated.
+
+## Milestone 3 — Inventory
+
+- Opening stock.
+- Stock receipts and issues.
+- Stock ledger.
+- On-hand, reserved, and available quantities.
+- Reorder and low-stock indicators.
+
+**Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
+
+## Milestone 4 — Procurement
+
+- Purchase requests and supplier quotations.
+- Quotation comparison.
+- Purchase orders.
+- Partial goods receipts.
+- Rejected goods and supplier returns.
+- Purchase history and pending purchase orders.
+
+**Acceptance:** partial receipts update outstanding purchase quantities correctly.
+
+## Milestone 5 — Customer orders and fulfilment
+
+- Date-wise customer orders.
+- Price-list and discount application.
+- Order amendments and cancellations.
+- Packing by order number.
+- Partial fulfilment and pending balances.
+- Consolidated dispatch documents containing lines from multiple orders.
+- Dispatch documents linked back to originating order lines.
+- Transport details and dispatch register.
+
+**Acceptance:** one dispatch can fulfil multiple orders, and one order can be fulfilled by multiple dispatches without losing traceability or miscalculating pending quantities.
+
+## Milestone 6 — Returns, reports, and dashboard
+
+- Sales returns and inspection disposition.
+- Inventory and stock-ledger reports.
+- Party order history and pending-order ageing.
+- Dispatch and purchase registers.
+- PDF/Excel export and printing.
+- Dashboard indicators.
+
+**Acceptance:** report totals reconcile with source transactions and exported documents.
+
+## Milestone 7 — Hardening and release
+
+- Backup/restore testing.
+- Migration and recovery testing.
+- Installer and update strategy.
+- Performance and usability checks.
+- User acceptance testing on the target Windows computer.
+
+**Acceptance:** a tested install/update/backup/restore cycle with no loss of business data.
+
+## Working rule
+
+Implement one milestone at a time. Do not mark a feature complete until its acceptance checks pass.
