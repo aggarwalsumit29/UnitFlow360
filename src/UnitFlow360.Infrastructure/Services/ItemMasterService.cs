@@ -5,7 +5,8 @@ using UnitFlow360.Infrastructure.Data;
 namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record ItemListRow(int Id, string Code, string Name, string CategoryName, string UnitOfMeasure, string Status, string? Description);
-public sealed record CategoryOption(int Id, string Name);\npublic sealed record CategoryListRow(int Id, string Name, string? Description, string Status, int ItemCount);
+public sealed record CategoryOption(int Id, string Name);
+public sealed record CategoryListRow(int Id, string Name, string? Description, string Status, int ItemCount);
 
 public sealed class ItemMasterService
 {
