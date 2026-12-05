@@ -1,19 +1,23 @@
 using System.Windows;
-using System.Windows.Controls;\nusing UnitFlow360.Core.Entities;
+using System.Windows.Controls;
+using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
 
 public partial class MainWindow : Window
 {
-    private readonly ItemMasterService _service = new();\n    private readonly PartySupplierMasterService _partyService = new();
+    private readonly ItemMasterService _service = new();
+    private readonly PartySupplierMasterService _partyService = new();
     private int? _selectedCategoryId;
 
     public MainWindow()
     {
         InitializeComponent();
         LoadItems();
-        LoadCategories();\n        LoadParties();\n        LoadSuppliers();
+        LoadCategories();
+        LoadParties();
+        LoadSuppliers();
     }
 
     private void LoadItems()
@@ -69,7 +73,9 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(
-            $"Deactivate item {selected.Code} - {selected.Name}?\n\nThe item will remain in the database; it will not be permanently deleted.",
+            $"Deactivate item {selected.Code} - {selected.Name}?
+
+The item will remain in the database; it will not be permanently deleted.",
             "Confirm deactivation", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (answer != MessageBoxResult.Yes) return;
@@ -175,7 +181,8 @@ public partial class MainWindow : Window
         }
         if (new SupplierEditorWindow(supplier) { Owner = this }.ShowDialog() == true) LoadSuppliers();
     }
-\n    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+
+    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // Selection is used by the Edit and Deactivate actions.
     }
