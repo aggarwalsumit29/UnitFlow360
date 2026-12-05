@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\UnitFlow360.Core\UnitFlow360.Core.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
   </ItemGroup>
 </Project>
