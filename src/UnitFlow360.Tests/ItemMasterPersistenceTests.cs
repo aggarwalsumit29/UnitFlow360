@@ -69,15 +69,23 @@ public sealed class ItemMasterPersistenceTests
             .UseSqlite(connection)
             .Options;
 
-        await using var db = new UnitFlow360DbContext(options);
-        await db.Database.EnsureCreatedAsync();
-        var category = new ItemCategory { Name = "Finished Goods" };
-        db.ItemCategories.Add(category);
-        await db.SaveChangesAsync();
-        db.Items.Add(new Item { Code = "FG-001", Name = "Finished Item", CategoryId = category.Id });
-        await db.SaveChangesAsync();
+        int categoryId;
+        await using (var setupDb = new UnitFlow360DbContext(options))
+        {
+            await setupDb.Database.EnsureCreatedAsync();
+            var category = new ItemCategory { Name = "Finished Goods" };
+            setupDb.ItemCategories.Add(category);
+            await setupDb.SaveChangesAsync();
+            categoryId = category.Id;
+            setupDb.Items.Add(new Item { Code = "FG-001", Name = "Finished Item", CategoryId = categoryId });
+            await setupDb.SaveChangesAsync();
+        }
 
-        db.ItemCategories.Remove(category);
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        // Use a fresh context so the dependent item is not tracked; this verifies
+        // SQLite's actual RESTRICT foreign-key behavior rather than change tracking.
+        await using var deleteDb = new UnitFlow360DbContext(options);
+        var categoryToDelete = await deleteDb.ItemCategories.SingleAsync(x => x.Id == categoryId);
+        deleteDb.ItemCategories.Remove(categoryToDelete);
+        await Assert.ThrowsAsync<DbUpdateException>(() => deleteDb.SaveChangesAsync());
     }
 }
