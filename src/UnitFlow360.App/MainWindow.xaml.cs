@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         LoadInventory();
         LoadItemLedger();
         LoadSalesOrders();
+        LoadPartyOrderHistory();
         LoadDispatches();
     }
 
@@ -202,6 +203,47 @@ public partial class MainWindow : Window
     }
 
 
+    private void LoadPartyOrderHistory()
+    {
+        if (PartyOrderHistoryBox is null || PartyOrderHistoryGrid is null) return;
+        var selectedId = PartyOrderHistoryBox.SelectedValue is int id ? id : (int?)null;
+        PartyOrderHistoryBox.ItemsSource = _salesOrderService.GetActiveParties();
+        if (selectedId.HasValue && PartyOrderHistoryBox.Items.Cast<SalesOrderPartyOption>().Any(x => x.Id == selectedId.Value))
+            PartyOrderHistoryBox.SelectedValue = selectedId.Value;
+        else if (PartyOrderHistoryBox.Items.Count > 0)
+            PartyOrderHistoryBox.SelectedIndex = 0;
+        else
+            PartyOrderHistoryGrid.ItemsSource = Array.Empty<PartyOrderHistoryRow>();
+        LoadSelectedPartyOrderHistory();
+    }
+
+    private void LoadSelectedPartyOrderHistory()
+    {
+        if (PartyOrderHistoryBox?.SelectedValue is int partyId && PartyOrderHistoryGrid is not null)
+            PartyOrderHistoryGrid.ItemsSource = _salesOrderService.GetPartyOrderHistory(partyId);
+    }
+
+    private void PartyOrderHistory_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadSelectedPartyOrderHistory();
+    private void RefreshPartyOrderHistory_Click(object sender, RoutedEventArgs e) => LoadPartyOrderHistory();
+
+    private void ExportPartyOrderHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (PartyOrderHistoryBox?.SelectedItem is not SalesOrderPartyOption party)
+        {
+            MessageBox.Show("Select a customer before exporting order history.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var rows = _salesOrderService.GetPartyOrderHistory(party.Id);
+        var csv = CsvExportService.ToCsv(
+            new[] { "Order No.", "Order Date", "Required By", "Status", "Lines", "Ordered Qty", "Dispatched Qty", "Pending Qty", "Net Amount" },
+            rows.Select(x => new[] { x.OrderNumber, x.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.RequiredByDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", x.Status,
+                x.LineCount.ToString(CultureInfo.InvariantCulture), x.OrderedQuantity.ToString("0.###", CultureInfo.InvariantCulture),
+                x.DispatchedQuantity.ToString("0.###", CultureInfo.InvariantCulture), x.PendingQuantity.ToString("0.###", CultureInfo.InvariantCulture),
+                x.NetAmount.ToString("0.00", CultureInfo.InvariantCulture) }));
+        SaveCsv(csv, "UnitFlow360-" + party.Code + "-Order-History");
+    }
     private void LoadDispatches()
     {
         if (DispatchGrid is null) return;
