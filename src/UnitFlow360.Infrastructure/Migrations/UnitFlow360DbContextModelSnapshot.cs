@@ -358,6 +358,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrder", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.Supplier", null).WithMany().HasForeignKey("SupplierId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasMany("UnitFlow360.Core.Entities.PurchaseOrderLine", "Lines").WithOne("PurchaseOrder").HasForeignKey("PurchaseOrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("Lines");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrderLine", b =>
@@ -369,6 +370,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceipt", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.PurchaseOrder", null).WithMany().HasForeignKey("PurchaseOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasMany("UnitFlow360.Core.Entities.GoodsReceiptLine", "Lines").WithOne("GoodsReceipt").HasForeignKey("GoodsReceiptId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("Lines");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceiptLine", b =>
@@ -381,6 +383,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.PackingDocument", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.SalesOrder", "SalesOrder").WithMany().HasForeignKey("SalesOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasMany("UnitFlow360.Core.Entities.PackingLine", "Lines").WithOne("PackingDocument").HasForeignKey("PackingDocumentId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("SalesOrder"); b.Navigation("Lines");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.PackingLine", b =>
@@ -393,6 +396,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.CustomerReturn", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.DispatchDocument", "DispatchDocument").WithMany().HasForeignKey("DispatchDocumentId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasMany("UnitFlow360.Core.Entities.CustomerReturnLine", "Lines").WithOne("CustomerReturn").HasForeignKey("CustomerReturnId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("DispatchDocument"); b.Navigation("Lines");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.CustomerReturnLine", b =>
