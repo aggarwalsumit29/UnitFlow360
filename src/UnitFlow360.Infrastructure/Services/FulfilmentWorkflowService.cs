@@ -33,7 +33,7 @@ public sealed class FulfilmentWorkflowService
   var ids=order.Lines.Select(x=>x.Id).ToList();
   var previouslyPacked=db.PackingLines.Where(x=>ids.Contains(x.SalesOrderLineId)).GroupBy(x=>x.SalesOrderLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
   var dispatched=db.DispatchLines.Where(x=>ids.Contains(x.SalesOrderLineId)).GroupBy(x=>x.SalesOrderLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
-  foreach(var r in rows) { var pending=lines[r.SalesOrderLineId].Quantity-previouslyPacked.GetValueOrDefault(r.SalesOrderLineId)-dispatched.GetValueOrDefault(r.SalesOrderLineId); if(r.Quantity>pending) throw new InvalidOperationException($"Packing exceeds unfulfilled quantity for {lines[r.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}."); }
+  foreach(var r in rows) { var pending=lines[r.SalesOrderLineId].Quantity-Math.Max(previouslyPacked.GetValueOrDefault(r.SalesOrderLineId),dispatched.GetValueOrDefault(r.SalesOrderLineId)); if(r.Quantity>pending) throw new InvalidOperationException($"Packing exceeds unfulfilled quantity for {lines[r.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}."); }
   var number=NextNumber(db.PackingDocuments.Select(x=>x.PackingNumber).ToList(),"PK",date);
   var doc=new PackingDocument {PackingNumber=number,SalesOrderId=order.Id,PackingDate=date.Date,PackageCount=packageCount,PackageDescription=Clean(packageDescription),Notes=Clean(notes)};
   foreach(var r in rows) doc.Lines.Add(new PackingLine {SalesOrderLineId=r.SalesOrderLineId,ItemId=lines[r.SalesOrderLineId].ItemId,Quantity=r.Quantity});
@@ -102,7 +102,7 @@ public sealed class FulfilmentWorkflowService
   var ids=order.Lines.Select(x=>x.Id).ToList();
   var packed=db.PackingLines.Where(x=>ids.Contains(x.SalesOrderLineId)).GroupBy(x=>x.SalesOrderLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
   var shipped=db.DispatchLines.Where(x=>ids.Contains(x.SalesOrderLineId)).GroupBy(x=>x.SalesOrderLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
-  return order.Lines.Select(x=>(x.Id,x.ItemCodeSnapshot,x.ItemNameSnapshot,x.Quantity,packed.GetValueOrDefault(x.Id),shipped.GetValueOrDefault(x.Id),x.Quantity-packed.GetValueOrDefault(x.Id)-shipped.GetValueOrDefault(x.Id))).ToList();
+  return order.Lines.Select(x=>(x.Id,x.ItemCodeSnapshot,x.ItemNameSnapshot,x.Quantity,packed.GetValueOrDefault(x.Id),shipped.GetValueOrDefault(x.Id),x.Quantity-Math.Max(packed.GetValueOrDefault(x.Id),shipped.GetValueOrDefault(x.Id)))).ToList();
  }
  public IReadOnlyList<(int Id,string ItemCode,string ItemName,decimal Dispatched,decimal Returned)> GetReturnableDispatchLines(string dispatchNumber)
  {
