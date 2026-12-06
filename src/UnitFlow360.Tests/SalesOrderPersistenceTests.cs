@@ -72,7 +72,11 @@ public sealed class SalesOrderPersistenceTests
             OrderDate = DateTime.Today, Status = "Draft"
         });
         await db.SaveChangesAsync();
-        db.Parties.Remove(party);
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        // Use a fresh context so EF Core does not attempt client-side relationship
+        // fix-up before SQLite enforces the configured Restrict foreign key.
+        await using var deleteDb = new UnitFlow360DbContext(options);
+        var partyToDelete = await deleteDb.Parties.SingleAsync(x => x.Id == party.Id);
+        deleteDb.Parties.Remove(partyToDelete);
+        await Assert.ThrowsAsync<DbUpdateException>(() => deleteDb.SaveChangesAsync());
     }
 }
