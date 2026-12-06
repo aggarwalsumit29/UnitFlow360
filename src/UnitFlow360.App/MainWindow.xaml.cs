@@ -9,6 +9,7 @@ public partial class MainWindow : Window
 {
     private readonly ItemMasterService _service = new();
     private readonly PartySupplierMasterService _partyService = new();
+    private readonly InventoryService _inventoryService = new();
     private int? _selectedCategoryId;
 
     public MainWindow()
@@ -18,6 +19,23 @@ public partial class MainWindow : Window
         LoadCategories();
         LoadParties();
         LoadSuppliers();
+        LoadInventory();
+    }
+
+    private void LoadInventory()
+    {
+        if (InventoryGrid is null) return;
+        InventoryGrid.ItemsSource = _inventoryService.GetBalances(InventorySearchBox?.Text);
+        StockLedgerGrid.ItemsSource = _inventoryService.GetLedgerRows();
+    }
+
+    private void InventorySearch_TextChanged(object sender, TextChangedEventArgs e) => LoadInventory();
+    private void RefreshInventory_Click(object sender, RoutedEventArgs e) => LoadInventory();
+
+    private void NewStockMovement_Click(object sender, RoutedEventArgs e)
+    {
+        var editor = new StockMovementEditorWindow { Owner = this };
+        if (editor.ShowDialog() == true) LoadInventory();
     }
 
     private void LoadItems()

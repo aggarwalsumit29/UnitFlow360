@@ -1,0 +1,38 @@
+<Window x:Class="UnitFlow360.App.StockMovementEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Record Stock Movement" Height="560" Width="560" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="24">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Record Stock Movement" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+            <TextBlock Text="Post a dated stock entry. Posted documents are retained in the stock ledger." Foreground="#667788" Margin="0,5,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="20" Margin="0,18,0,18">
+            <StackPanel>
+                <TextBlock Text="Movement type *" Margin="0,0,0,5"/>
+                <ComboBox x:Name="MovementTypeBox" Height="34" SelectedIndex="0">
+                    <ComboBoxItem Content="Opening"/><ComboBoxItem Content="Receipt"/>
+                    <ComboBoxItem Content="Issue"/><ComboBoxItem Content="Adjustment (increase)"/>
+                    <ComboBoxItem Content="Adjustment (decrease)"/>
+                </ComboBox>
+                <TextBlock Text="Item *" Margin="0,14,0,5"/>
+                <ComboBox x:Name="ItemBox" Height="34" DisplayMemberPath="DisplayName" SelectedValuePath="Id"/>
+                <TextBlock Text="Quantity *" Margin="0,14,0,5"/>
+                <TextBox x:Name="QuantityBox" Height="34" Padding="8"/>
+                <TextBlock Text="Movement date *" Margin="0,14,0,5"/>
+                <DatePicker x:Name="MovementDatePicker" Height="34"/>
+                <TextBlock Text="Reference (bill / challan no.)" Margin="0,14,0,5"/>
+                <TextBox x:Name="ReferenceBox" Height="34" Padding="8" MaxLength="100"/>
+                <TextBlock Text="Notes" Margin="0,14,0,5"/>
+                <TextBox x:Name="NotesBox" Height="55" Padding="8" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="1000"/>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+            <Button Content="Cancel" IsCancel="True" Padding="18,8" Margin="0,0,8,0"/>
+            <Button DockPanel.Dock="Right" Content="Post Movement" IsDefault="True" Click="Save_Click"
+                    Padding="20,8" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+        </DockPanel>
+    </Grid>
+</Window>
