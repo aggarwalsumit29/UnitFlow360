@@ -38,6 +38,7 @@
 - [x] Opening stock, stock receipts and issues (initial movement ledger foundation).
 - [x] Stock ledger persistence and item-level on-hand calculation.
 - [x] Item-wise transaction ledger with chronological stock-in, stock-out, and running balance.
+- [x] Export inventory balances and item-wise stock ledgers to UTF-8 CSV.
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
 - [ ] On-hand, reserved, and available quantities (reservation integration remains pending).
 - Reorder and low-stock indicators.

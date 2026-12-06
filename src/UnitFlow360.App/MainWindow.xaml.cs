@@ -1,4 +1,6 @@
 using System.Windows;
+using Microsoft.Win32;
+using System.Globalization;
 using System.Windows.Controls;
 using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Services;
@@ -62,6 +64,68 @@ public partial class MainWindow : Window
     {
         var editor = new StockMovementEditorWindow { Owner = this };
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
+    }
+
+    private void ExportInventory_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _inventoryService.GetBalances(InventorySearchBox?.Text);
+        var csv = CsvExportService.ToCsv(
+            new[] { "Item Code", "Item Name", "Category", "Unit", "On Hand", "Reorder Level", "Target Stock", "Status" },
+            rows.Select(x => new[]
+            {
+                x.ItemCode, x.ItemName, x.CategoryName, x.UnitOfMeasure,
+                x.OnHand.ToString("0.###", CultureInfo.InvariantCulture),
+                x.ReorderLevel.ToString("0.###", CultureInfo.InvariantCulture),
+                x.TargetStockLevel.ToString("0.###", CultureInfo.InvariantCulture), x.Status
+            }));
+        SaveCsv(csv, "UnitFlow360-Inventory");
+    }
+
+    private void ExportItemLedger_Click(object sender, RoutedEventArgs e)
+    {
+        if (LedgerItemBox?.SelectedValue is not int itemId)
+        {
+            MessageBox.Show("Select an item before exporting its ledger.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var rows = _inventoryService.GetItemLedger(itemId);
+        var csv = CsvExportService.ToCsv(
+            new[] { "Date", "Document No.", "Movement Type", "Reference", "Stock In", "Stock Out", "Running Balance", "Notes" },
+            rows.Select(x => new[]
+            {
+                x.MovementDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.DocumentNumber, x.MovementType, x.Reference,
+                x.StockIn.ToString("0.###", CultureInfo.InvariantCulture),
+                x.StockOut.ToString("0.###", CultureInfo.InvariantCulture),
+                x.Balance.ToString("0.###", CultureInfo.InvariantCulture), x.Notes
+            }));
+        SaveCsv(csv, "UnitFlow360-Item-Ledger");
+    }
+
+    private void SaveCsv(string csv, string defaultName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export report to CSV",
+            Filter = "CSV files (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            FileName = defaultName + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".csv"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, csv, new System.Text.UTF8Encoding(true));
+            MessageBox.Show("CSV report exported successfully.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("The report could not be saved. " + ex.Message, "Export failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void LoadItems()

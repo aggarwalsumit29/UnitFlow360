@@ -86,6 +86,7 @@
         <DockPanel Grid.Row="1" Margin="0,0,0,10">
             <TextBox x:Name="InventorySearchBox" Width="360" Height="34" Padding="8" VerticalContentAlignment="Center" HorizontalAlignment="Left" ToolTip="Search item code or name" TextChanged="InventorySearch_TextChanged"/>
             <Button Content="Refresh" Click="RefreshInventory_Click" Margin="10,0,0,0" Padding="14,6"/>
+            <Button Content="Export CSV" Click="ExportInventory_Click" Margin="10,0,0,0" Padding="14,6"/>
         </DockPanel>
         <DataGrid x:Name="InventoryGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
             <DataGrid.Columns>
@@ -121,6 +122,7 @@
                         <TextBlock Text="Select item" VerticalAlignment="Center" Foreground="#425466" Margin="0,0,10,0"/>
                         <ComboBox x:Name="LedgerItemBox" Width="420" Height="36" Padding="7" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectionChanged="LedgerItem_SelectionChanged"/>
                         <Button Content="Refresh Ledger" Click="RefreshItemLedger_Click" Margin="10,0,0,0" Padding="14,7"/>
+                        <Button Content="Export CSV" Click="ExportItemLedger_Click" Margin="10,0,0,0" Padding="14,7"/>
                     </DockPanel>
                     <DataGrid x:Name="ItemLedgerGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36"
