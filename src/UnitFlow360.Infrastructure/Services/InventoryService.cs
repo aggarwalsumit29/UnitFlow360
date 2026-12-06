@@ -12,9 +12,18 @@ public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate
 
 public sealed class InventoryService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+
+    public InventoryService() : this(DatabaseBootstrapper.CreateDbContext) { }
+
+    public InventoryService(Func<UnitFlow360DbContext> contextFactory)
+        => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+
+    private UnitFlow360DbContext CreateContext() => _contextFactory();
+
     public IReadOnlyList<InventoryBalanceRow> GetBalances(string? search = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var items = db.Items.AsNoTracking().Include(x => x.Category)
             .Where(x => x.IsActive).OrderBy(x => x.Code).ToList();
         if (!string.IsNullOrWhiteSpace(search))
@@ -23,16 +32,12 @@ public sealed class InventoryService
             items = items.Where(x => x.Code.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || x.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
         }
-
         var itemIds = items.Select(x => x.Id).ToList();
-        var lines = db.StockMovementLines.AsNoTracking()
-            .Where(x => itemIds.Contains(x.ItemId))
-            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType })
-            .ToList();
+        var lines = db.StockMovementLines.AsNoTracking().Where(x => itemIds.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
-
         return items.Select(x =>
         {
             var balance = balances.GetValueOrDefault(x.Id);
@@ -43,19 +48,18 @@ public sealed class InventoryService
 
     public IReadOnlyList<InventoryItemOption> GetActiveItems()
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         return db.Items.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code)
             .Select(x => new InventoryItemOption(x.Id, x.Code + " - " + x.Name)).ToList();
     }
 
     public IReadOnlyList<StockLedgerRow> GetLedgerRows()
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         return db.StockMovements.AsNoTracking().OrderByDescending(x => x.MovementDate)
             .ThenByDescending(x => x.Id)
             .Select(x => new StockLedgerRow(x.DocumentNumber, x.MovementDate,
-                x.MovementType, x.Reference ?? "", x.Lines.Count, x.Notes ?? ""))
-            .ToList();
+                x.MovementType, x.Reference ?? "", x.Lines.Count, x.Notes ?? "")).ToList();
     }
 
     public string PostMovement(string movementType, DateTime movementDate,
@@ -74,14 +78,34 @@ public sealed class InventoryService
         if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("An item can appear only once in a stock document.");
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         using var transaction = db.Database.BeginTransaction();
+        var itemIds = requested.Select(x => x.ItemId).ToList();
+        var items = db.Items.Where(x => itemIds.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != itemIds.Count)
+            throw new InvalidOperationException("A stock line refers to an inactive or missing item.");
+
+        if (type is "Issue" or "AdjustmentOut")
+        {
+            var currentLines = db.StockMovementLines.Where(x => itemIds.Contains(x.ItemId))
+                .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+            var balances = currentLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+                g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+                    ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+            foreach (var entry in requested)
+            {
+                var available = balances.GetValueOrDefault(entry.ItemId);
+                if (entry.Quantity > available)
+                    throw new InvalidOperationException(
+                        $"Insufficient stock for {items[entry.ItemId].Code}. Available: {available:0.###}; requested: {entry.Quantity:0.###}.");
+            }
+        }
+
         var prefix = $"ST-{movementDate:yyyy}-";
         var last = db.StockMovements.Where(x => x.DocumentNumber.StartsWith(prefix))
             .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
         var sequence = 1;
         if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) sequence = parsed + 1;
-
         var movement = new StockMovement
         {
             DocumentNumber = prefix + sequence.ToString("D6"),
@@ -90,8 +114,7 @@ public sealed class InventoryService
         };
         foreach (var entry in requested)
         {
-            var item = db.Items.SingleOrDefault(x => x.Id == entry.ItemId && x.IsActive)
-                ?? throw new InvalidOperationException("A stock line refers to an inactive or missing item.");
+            var item = items[entry.ItemId];
             movement.Lines.Add(new StockMovementLine
             {
                 ItemId = item.Id, ItemCodeSnapshot = item.Code,
@@ -107,7 +130,7 @@ public sealed class InventoryService
 
     public decimal GetOnHand(int itemId)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var lines = db.StockMovementLines.Where(x => x.ItemId == itemId)
             .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         return lines.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
@@ -116,7 +139,7 @@ public sealed class InventoryService
 
     public IReadOnlyList<StockMovement> GetLedger(int? itemId = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var query = db.StockMovements.AsNoTracking().Include(x => x.Lines).AsQueryable();
         if (itemId.HasValue) query = query.Where(x => x.Lines.Any(line => line.ItemId == itemId.Value));
         return query.OrderByDescending(x => x.MovementDate).ThenByDescending(x => x.Id).ToList();

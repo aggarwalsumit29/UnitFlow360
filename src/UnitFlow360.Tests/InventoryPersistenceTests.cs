@@ -2,48 +2,51 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Data;
+using UnitFlow360.Infrastructure.Services;
 using Xunit;
 
 namespace UnitFlow360.Tests;
 
 public sealed class InventoryPersistenceTests
 {
-    [Fact]
-    public async Task Stock_movements_persist_with_item_snapshots_and_ledger_lines()
+    private static async Task<(SqliteConnection Connection, DbContextOptions<UnitFlow360DbContext> Options, int ItemId)> CreateDatabase()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
-        await using var keepAlive = connection;
         var options = new DbContextOptionsBuilder<UnitFlow360DbContext>().UseSqlite(connection).Options;
+        await using var db = new UnitFlow360DbContext(options);
+        await db.Database.MigrateAsync();
+        var category = new ItemCategory { Name = "Raw Material" };
+        db.ItemCategories.Add(category);
+        await db.SaveChangesAsync();
+        var item = new Item { Code = "RM001", Name = "Steel Rod", CategoryId = category.Id, UnitOfMeasure = "Kg" };
+        db.Items.Add(item);
+        await db.SaveChangesAsync();
+        return (connection, options, item.Id);
+    }
 
-        int itemId;
+    [Fact]
+    public async Task Stock_movements_persist_with_item_snapshots_and_ledger_lines()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
         await using (var db = new UnitFlow360DbContext(options))
         {
-            await db.Database.MigrateAsync();
-            var category = new ItemCategory { Name = "Raw Material" };
-            db.ItemCategories.Add(category);
-            await db.SaveChangesAsync();
-            var item = new Item { Code = "RM001", Name = "Steel Rod", CategoryId = category.Id, UnitOfMeasure = "Kg" };
-            db.Items.Add(item);
-            await db.SaveChangesAsync();
-            itemId = item.Id;
-
             db.StockMovements.Add(new StockMovement
             {
                 DocumentNumber = "ST-2026-000001", MovementType = "Opening",
                 MovementDate = new DateTime(2026, 12, 6),
                 Lines = { new StockMovementLine
                 {
-                    ItemId = item.Id, ItemCodeSnapshot = item.Code,
-                    ItemNameSnapshot = item.Name, UnitOfMeasureSnapshot = item.UnitOfMeasure,
-                    Quantity = 25.5m
+                    ItemId = itemId, ItemCodeSnapshot = "RM001",
+                    ItemNameSnapshot = "Steel Rod", UnitOfMeasureSnapshot = "Kg", Quantity = 25.5m
                 }}
             });
             await db.SaveChangesAsync();
+            var item = await db.Items.SingleAsync(x => x.Id == itemId);
             item.Name = "Renamed Steel Rod";
             await db.SaveChangesAsync();
         }
-
         await using var verify = new UnitFlow360DbContext(options);
         var movement = await verify.StockMovements.Include(x => x.Lines).SingleAsync();
         Assert.Equal("Opening", movement.MovementType);
@@ -53,37 +56,39 @@ public sealed class InventoryPersistenceTests
     }
 
     [Fact]
+    public async Task Issue_cannot_reduce_stock_below_zero_and_valid_issue_updates_balance()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+        service.PostMovement("Opening", new DateTime(2026, 12, 6), new[] { (itemId, 10m) });
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            service.PostMovement("Issue", new DateTime(2026, 12, 6), new[] { (itemId, 10.001m) }));
+        Assert.Contains("Insufficient stock", error.Message);
+        Assert.Equal(10m, service.GetOnHand(itemId));
+        service.PostMovement("Issue", new DateTime(2026, 12, 6), new[] { (itemId, 4.5m) });
+        Assert.Equal(5.5m, service.GetOnHand(itemId));
+    }
+
+    [Fact]
     public async Task Stock_movement_restricts_deleting_referenced_item()
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        var (connection, options, itemId) = await CreateDatabase();
         await using var keepAlive = connection;
-        var options = new DbContextOptionsBuilder<UnitFlow360DbContext>().UseSqlite(connection).Options;
-
-        int itemId;
         await using (var db = new UnitFlow360DbContext(options))
         {
-            await db.Database.MigrateAsync();
-            var category = new ItemCategory { Name = "Components" };
-            db.ItemCategories.Add(category);
-            await db.SaveChangesAsync();
-            var item = new Item { Code = "CMP001", Name = "Fan", CategoryId = category.Id };
-            db.Items.Add(item);
-            await db.SaveChangesAsync();
-            itemId = item.Id;
             db.StockMovements.Add(new StockMovement
             {
                 DocumentNumber = "ST-2026-000002", MovementType = "Receipt",
                 Lines = { new StockMovementLine
                 {
-                    ItemId = item.Id, ItemCodeSnapshot = item.Code,
-                    ItemNameSnapshot = item.Name, UnitOfMeasureSnapshot = item.UnitOfMeasure,
-                    Quantity = 3m
+                    ItemId = itemId, ItemCodeSnapshot = "RM001", ItemNameSnapshot = "Steel Rod",
+                    UnitOfMeasureSnapshot = "Kg", Quantity = 3m
                 }}
             });
             await db.SaveChangesAsync();
         }
-
         await using var deleteDb = new UnitFlow360DbContext(options);
         deleteDb.Items.Remove(await deleteDb.Items.SingleAsync(x => x.Id == itemId));
         await Assert.ThrowsAsync<DbUpdateException>(() => deleteDb.SaveChangesAsync());
