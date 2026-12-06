@@ -241,6 +241,32 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Dispatch" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel><TextBlock Text="Dispatch Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Track dispatch documents and quantities sent against customer orders. Partial dispatch keeps the remaining order quantity pending." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Refresh" Click="RefreshDispatches_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Export CSV" Click="ExportDispatches_Click" Padding="14,8"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DataGrid x:Name="DispatchGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Dispatch No." Binding="{Binding DispatchNumber}" Width="145"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding DispatchDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
+                            <DataGridTextColumn Header="Party Code" Binding="{Binding PartyCode}" Width="100"/>
+                            <DataGridTextColumn Header="Party Name" Binding="{Binding PartyName}" Width="*"/>
+                            <DataGridTextColumn Header="Transporter" Binding="{Binding Transporter}" Width="150"/>
+                            <DataGridTextColumn Header="Vehicle" Binding="{Binding VehicleNumber}" Width="110"/>
+                            <DataGridTextColumn Header="LR / Bilty" Binding="{Binding LrNumber}" Width="120"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="65"/>
+                            <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="100"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="85"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="Suppliers" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>

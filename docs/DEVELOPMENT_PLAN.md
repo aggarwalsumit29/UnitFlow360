@@ -75,6 +75,17 @@
 - Partial fulfilment and pending balances.
 - Consolidated dispatch documents containing lines from multiple orders.
 - Dispatch documents linked back to originating order lines.
+- [x] Dispatch register with customer, transporter, vehicle, LR/bilty, line count and quantity.
+- [x] Partial dispatch against a confirmed sales order with pending quantity tracking per order line.
+- [x] Dispatch posting creates a stock Issue movement in the same database transaction.
+- [x] Inventory reservations reduce by dispatched quantities; only outstanding confirmed quantities remain reserved.
+- [x] Sequential dispatch document numbers by financial calendar year.
+- [x] Validate that dispatch lines belong to the selected order and cannot exceed pending quantities.
+- [x] Validate positive quantities and three-decimal precision.
+- [x] Prevent duplicate order-line entries in a single dispatch.
+- [x] Preserve item and party snapshots on dispatch documents.
+- [x] Store dispatch date, transporter, vehicle, LR/bilty and notes.
+- [x] Search dispatch register by dispatch number, party, LR and vehicle.
 - Transport details and dispatch register.
 
 **Acceptance:** one dispatch can fulfil multiple orders, and one order can be fulfilled by multiple dispatches without losing traceability or miscalculating pending quantities.

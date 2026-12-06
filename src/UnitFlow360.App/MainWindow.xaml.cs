@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly InventoryService _inventoryService = new();
     private int? _selectedCategoryId;
     private readonly SalesOrderService _salesOrderService = new();
+    private readonly DispatchService _dispatchService = new();
 
     public MainWindow()
     {
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
         LoadInventory();
         LoadItemLedger();
         LoadSalesOrders();
+        LoadDispatches();
     }
 
     private void LoadInventory()
@@ -197,6 +199,26 @@ public partial class MainWindow : Window
         if (MessageBox.Show("Cancel order " + number + "? Any reservation for this order will be released.", "Cancel order", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try { _salesOrderService.Cancel(number); LoadSalesOrders(); LoadInventory(); }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to cancel order", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+
+    private void LoadDispatches()
+    {
+        if (DispatchGrid is null) return;
+        DispatchGrid.ItemsSource = _dispatchService.GetRegister();
+    }
+
+    private void RefreshDispatches_Click(object sender, RoutedEventArgs e) => LoadDispatches();
+
+    private void ExportDispatches_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _dispatchService.GetRegister();
+        var csv = CsvExportService.ToCsv(
+            new[] { "Dispatch No.", "Dispatch Date", "Party Code", "Party Name", "Transporter", "Vehicle", "LR / Bilty", "Lines", "Total Qty", "Status" },
+            rows.Select(x => new[] { x.DispatchNumber, x.DispatchDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.PartyCode, x.PartyName, x.Transporter, x.VehicleNumber, x.LrNumber,
+                x.LineCount.ToString(CultureInfo.InvariantCulture), x.TotalQuantity.ToString("0.###", CultureInfo.InvariantCulture), x.Status }));
+        SaveCsv(csv, "UnitFlow360-Dispatch-Register");
     }
 
     private void LoadItems()

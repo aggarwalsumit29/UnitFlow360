@@ -14,6 +14,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<StockMovementLine> StockMovementLines => Set<StockMovementLine>();
+    public DbSet<DispatchDocument> DispatchDocuments => Set<DispatchDocument>();
+    public DbSet<DispatchLine> DispatchLines => Set<DispatchLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -116,6 +118,41 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.Notes).HasMaxLength(1000);
             entity.HasIndex(x => x.DocumentNumber).IsUnique();
             entity.HasIndex(x => x.MovementDate);
+        });
+
+        modelBuilder.Entity<DispatchDocument>(entity =>
+        {
+            entity.ToTable("DispatchDocuments");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DispatchNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyCodeSnapshot).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyNameSnapshot).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.TransporterName).HasMaxLength(150);
+            entity.Property(x => x.VehicleNumber).HasMaxLength(30);
+            entity.Property(x => x.LrNumber).HasMaxLength(50);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.HasIndex(x => x.DispatchNumber).IsUnique();
+            entity.HasIndex(x => new { x.PartyId, x.DispatchDate });
+            entity.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DispatchLine>(entity =>
+        {
+            entity.ToTable("DispatchLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.HasOne(x => x.DispatchDocument).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.DispatchDocumentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.SalesOrderLine).WithMany()
+                .HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.DispatchDocumentId);
+            entity.HasIndex(x => x.SalesOrderLineId);
+            entity.HasIndex(x => x.ItemId);
         });
 
         modelBuilder.Entity<StockMovementLine>(entity =>

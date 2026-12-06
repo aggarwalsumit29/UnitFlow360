@@ -38,11 +38,15 @@ public sealed class InventoryService
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
-        // Confirmed customer orders reserve stock until dispatch/fulfilment is implemented.
-        var reservations = db.SalesOrderLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ItemId) && x.SalesOrder!.Status == "Confirmed")
-            .Select(x => new { x.ItemId, x.Quantity }).ToList()
-            .GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var orderLines = db.SalesOrderLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ItemId) && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
+            .Select(x => new { x.Id, x.ItemId, x.Quantity }).ToList();
+        var orderLineIds = orderLines.Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => orderLineIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        var reservations = orderLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Quantity - dispatched.GetValueOrDefault(x.Id)));
         var rows = items.Select(x =>
         {
             var onHand = balances.GetValueOrDefault(x.Id);
