@@ -28,6 +28,11 @@ public partial class ProcurementWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) { LoadPurchaseOrders(); LoadGoodsReceipts(); }
 
+    private void Reports_Click(object sender, RoutedEventArgs e)
+    {
+        new ProcurementReportsWindow { Owner = this }.ShowDialog();
+    }
+
     private void NewPurchaseOrder_Click(object sender, RoutedEventArgs e)
     {
         if (new PurchaseOrderEditorWindow { Owner = this }.ShowDialog() == true) LoadPurchaseOrders();
