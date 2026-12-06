@@ -19,7 +19,25 @@ public sealed class DatabaseMaintenanceService
   if(!result.IsHealthy) throw new InvalidOperationException("Backup was created but failed integrity checks: "+result.IntegrityResult);
   return destinationPath;
  }
- public DatabaseIntegrityResult CheckCurrentDatabase()=>CheckIntegrity(DatabaseBootstrapper.GetDatabasePath());
+
+ public string RestoreBackup(string backupPath)
+ {
+  var backup=CheckIntegrity(backupPath);
+  if(!backup.IsHealthy) throw new InvalidOperationException("Selected backup failed integrity checks and cannot be restored.");
+  var current=DatabaseBootstrapper.GetDatabasePath();
+  var safety=current+".before-restore-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".bak";
+  File.Copy(current,safety,true);
+  try {
+   File.Copy(backupPath,current,true);
+   var restored=CheckIntegrity(current);
+   if(!restored.IsHealthy) throw new InvalidOperationException("Restored database failed integrity checks.");
+   return safety;
+  } catch {
+   File.Copy(safety,current,true);
+   throw;
+  }
+ }
+\n public DatabaseIntegrityResult CheckCurrentDatabase()=>CheckIntegrity(DatabaseBootstrapper.GetDatabasePath());
  public DatabaseIntegrityResult CheckIntegrity(string path)
  {
   if(string.IsNullOrWhiteSpace(path)||!File.Exists(path)) throw new FileNotFoundException("Database or backup file not found.",path);

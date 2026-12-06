@@ -8,12 +8,16 @@ public sealed record ConsolidatedDispatchLineRequest(int SalesOrderLineId, decim
 
 public sealed class ConsolidatedDispatchService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+    public ConsolidatedDispatchService() : this(DatabaseBootstrapper.CreateDbContext) { }
+    public ConsolidatedDispatchService(Func<UnitFlow360DbContext> contextFactory) => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+
  public string Create(DateTime dispatchDate,IEnumerable<ConsolidatedDispatchLineRequest> input,string? transporter=null,string? vehicle=null,string? lrNumber=null,string? notes=null)
  {
   var rows=input.ToList();
   if(rows.Count==0||rows.Any(x=>x.Quantity<=0||decimal.Round(x.Quantity,3)!=x.Quantity)) throw new InvalidOperationException("Enter positive dispatch quantities with at most 3 decimal places.");
   if(rows.GroupBy(x=>x.SalesOrderLineId).Any(g=>g.Count()>1)) throw new InvalidOperationException("A sales order line can appear only once in a dispatch.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var ids=rows.Select(x=>x.SalesOrderLineId).ToList();
   var selected=db.SalesOrderLines.Include(x=>x.SalesOrder).ThenInclude(x=>x.Party).Where(x=>ids.Contains(x.Id)).ToList();

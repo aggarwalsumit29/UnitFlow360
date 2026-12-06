@@ -269,7 +269,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             e.Property(x => x.PackingNumber).HasMaxLength(30).IsRequired();
             e.Property(x => x.PackageDescription).HasMaxLength(500); e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.Property(x => x.Notes).HasMaxLength(1000); e.HasIndex(x => x.PackingNumber).IsUnique();
-            e.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.SalesOrder).WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Lines).WithOne(x => x.PackingDocument).HasForeignKey(x => x.PackingDocumentId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<PackingLine>(e =>

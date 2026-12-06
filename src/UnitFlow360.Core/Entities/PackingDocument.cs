@@ -4,6 +4,7 @@ public sealed class PackingDocument
  public int Id { get; set; }
  public string PackingNumber { get; set; } = "";
  public int SalesOrderId { get; set; }
+ public SalesOrder? SalesOrder { get; set; }
  public DateTime PackingDate { get; set; } = DateTime.Today;
  public int PackageCount { get; set; }
  public string? PackageDescription { get; set; }

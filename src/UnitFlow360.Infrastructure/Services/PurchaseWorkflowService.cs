@@ -9,14 +9,20 @@ public sealed record QuotationLineInput(int ItemId, decimal Quantity, decimal Un
 public sealed record PurchaseOrderLineInput(int ItemId, decimal Quantity, decimal UnitPrice);
 public sealed record GoodsReceiptLineInput(int PurchaseOrderLineId, decimal ReceivedQuantity, decimal RejectedQuantity = 0, string Condition = "Good", string? InspectionNotes = null);
 public sealed record QuoteComparisonRow(int QuotationId, string QuotationNumber, string Supplier, decimal TotalBeforeTax, decimal Tax, decimal Freight, decimal Total, DateTime? ValidUntil);
-public sealed record PurchaseRequestRegisterRow(string Number, DateTime Date, string Status, int Lines, decimal Requested, decimal Ordered);\npublic sealed record PurchaseOrderLineOption(int Id, string ItemCode, string ItemName, decimal Ordered, decimal Received, decimal Rejected, decimal Pending);\npublic sealed record PurchaseOrderRegisterRow(string Number, DateTime Date, string Supplier, string Status, int Lines, decimal Ordered, decimal Received, decimal Pending);
+public sealed record PurchaseRequestRegisterRow(string Number, DateTime Date, string Status, int Lines, decimal Requested, decimal Ordered);
+public sealed record PurchaseOrderLineOption(int Id, string ItemCode, string ItemName, decimal Ordered, decimal Received, decimal Rejected, decimal Pending);
+public sealed record PurchaseOrderRegisterRow(string Number, DateTime Date, string Supplier, string Status, int Lines, decimal Ordered, decimal Received, decimal Pending);
 
 public sealed class PurchaseWorkflowService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+    public PurchaseWorkflowService() : this(DatabaseBootstrapper.CreateDbContext) { }
+    public PurchaseWorkflowService(Func<UnitFlow360DbContext> contextFactory) => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+
  public string CreatePurchaseRequest(DateTime date, IEnumerable<PurchaseRequestLineInput> input, string? notes = null)
  {
   var rows=Validate(input.Select(x=>(x.ItemId,x.Quantity)));
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var ids=rows.Select(x=>x.ItemId).ToList();
   var items=db.Items.Where(x=>ids.Contains(x.Id)&&x.IsActive).ToDictionary(x=>x.Id);
   if(items.Count!=ids.Count) throw new InvalidOperationException("A purchase request item is missing or inactive.");
@@ -32,7 +38,7 @@ public sealed class PurchaseWorkflowService
   if(rows.Count==0) throw new InvalidOperationException("Enter at least one quoted item.");
   if(rows.Any(x=>x.Quantity<=0||x.UnitPrice<0||x.TaxPercent is <0 or >100||x.FreightPerUnit<0)) throw new InvalidOperationException("Quotation quantities and prices are invalid.");
   if(rows.GroupBy(x=>x.ItemId).Any(g=>g.Count()>1)) throw new InvalidOperationException("An item can appear only once in a quotation.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var request=db.PurchaseRequests.Include(x=>x.Lines).SingleOrDefault(x=>x.RequestNumber==requestNumber.Trim())??throw new InvalidOperationException("Purchase request not found.");
   var supplier=db.Suppliers.SingleOrDefault(x=>x.Id==supplierId&&x.IsActive)??throw new InvalidOperationException("Select an active supplier.");
   var allowed=request.Lines.Select(x=>x.ItemId).ToHashSet();
@@ -47,7 +53,7 @@ public sealed class PurchaseWorkflowService
 
  public IReadOnlyList<QuoteComparisonRow> CompareQuotations(string requestNumber)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var request=db.PurchaseRequests.SingleOrDefault(x=>x.RequestNumber==requestNumber.Trim())??throw new InvalidOperationException("Purchase request not found.");
   return db.SupplierQuotations.AsNoTracking().Include(x=>x.Lines).Where(x=>x.PurchaseRequestId==request.Id)
    .OrderBy(x=>x.QuotationDate).Select(x=>new QuoteComparisonRow(x.Id,x.QuotationNumber,x.SupplierNameSnapshot,
@@ -57,7 +63,7 @@ public sealed class PurchaseWorkflowService
 
  public string CreatePurchaseOrderFromQuotation(int quotationId,DateTime orderDate,DateTime? expectedDate)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var q=db.SupplierQuotations.Include(x=>x.Lines).SingleOrDefault(x=>x.Id==quotationId)??throw new InvalidOperationException("Quotation not found.");
   if(q.Status!="Received") throw new InvalidOperationException("This quotation has already been used or is not available.");
@@ -79,7 +85,7 @@ public sealed class PurchaseWorkflowService
   var orderRows=input.ToList();
   var rows=Validate(orderRows.Select(x=>(x.ItemId,x.Quantity)));
   if(orderRows.Any(x=>x.UnitPrice<0)) throw new InvalidOperationException("Unit price cannot be negative.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var supplier=db.Suppliers.SingleOrDefault(x=>x.Id==supplierId&&x.IsActive)??throw new InvalidOperationException("Select an active supplier.");
   var items=db.Items.Where(x=>rows.Select(y=>y.ItemId).Contains(x.Id)&&x.IsActive).ToDictionary(x=>x.Id);
   if(items.Count!=rows.Count) throw new InvalidOperationException("A purchase order item is missing or inactive.");
@@ -95,7 +101,7 @@ public sealed class PurchaseWorkflowService
   if(rows.Count==0) throw new InvalidOperationException("Enter at least one receipt line.");
   if(rows.Any(x=>x.ReceivedQuantity<=0||x.RejectedQuantity<0||x.RejectedQuantity>x.ReceivedQuantity||decimal.Round(x.ReceivedQuantity,3)!=x.ReceivedQuantity||decimal.Round(x.RejectedQuantity,3)!=x.RejectedQuantity)) throw new InvalidOperationException("Received/rejected quantities are invalid.");
   if(rows.GroupBy(x=>x.PurchaseOrderLineId).Any(g=>g.Count()>1)) throw new InvalidOperationException("A purchase order line can appear only once in a receipt.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var po=db.PurchaseOrders.Include(x=>x.Lines).SingleOrDefault(x=>x.PurchaseOrderNumber==purchaseOrderNumber.Trim())??throw new InvalidOperationException("Purchase order not found.");
   if(po.Status is "Cancelled" or "Closed") throw new InvalidOperationException("This purchase order is not open for receipt.");
@@ -115,7 +121,7 @@ public sealed class PurchaseWorkflowService
  public void ReverseGoodsReceipt(string receiptNumber,string reason)
  {
   if(string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Enter a reversal reason.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var grn=db.GoodsReceipts.Include(x=>x.Lines).SingleOrDefault(x=>x.ReceiptNumber==receiptNumber.Trim())??throw new InvalidOperationException("Goods receipt not found.");
   if(grn.Status=="Reversed") throw new InvalidOperationException("This receipt has already been reversed.");
@@ -139,20 +145,21 @@ public sealed class PurchaseWorkflowService
 
  public IReadOnlyList<PurchaseRequestRegisterRow> GetPurchaseRequests(string? search=null)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var q=db.PurchaseRequests.AsNoTracking().Include(x=>x.Lines).AsQueryable();
   if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim().ToLowerInvariant();q=q.Where(x=>x.RequestNumber.ToLower().Contains(t)||x.Status.ToLower().Contains(t));}
   return q.OrderByDescending(x=>x.RequestDate).Select(x=>new PurchaseRequestRegisterRow(x.RequestNumber,x.RequestDate,x.Status,x.Lines.Count,x.Lines.Sum(l=>l.Quantity),x.Lines.Sum(l=>l.OrderedQuantity))).ToList();
  }
  public IReadOnlyList<PurchaseOrderLineOption> GetPurchaseOrderLines(string poNumber)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var po=db.PurchaseOrders.Include(x=>x.Lines).SingleOrDefault(x=>x.PurchaseOrderNumber==poNumber.Trim())??throw new InvalidOperationException("Purchase order not found.");
   return po.Lines.Select(x=>new PurchaseOrderLineOption(x.Id,x.ItemCodeSnapshot,x.ItemNameSnapshot,x.OrderedQuantity,x.ReceivedQuantity,x.RejectedQuantity,x.OrderedQuantity-x.ReceivedQuantity-x.RejectedQuantity)).ToList();
  }
-\n public IReadOnlyList<PurchaseOrderRegisterRow> GetPurchaseOrders(string? search=null)
+
+ public IReadOnlyList<PurchaseOrderRegisterRow> GetPurchaseOrders(string? search=null)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var q=db.PurchaseOrders.AsNoTracking().Include(x=>x.Lines).AsQueryable();
   if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim().ToLowerInvariant();q=q.Where(x=>x.PurchaseOrderNumber.ToLower().Contains(t)||x.SupplierNameSnapshot.ToLower().Contains(t));}
   return q.OrderByDescending(x=>x.OrderDate).Select(x=>new PurchaseOrderRegisterRow(x.PurchaseOrderNumber,x.OrderDate,x.SupplierNameSnapshot,x.Status,x.Lines.Count,x.Lines.Sum(l=>l.OrderedQuantity),x.Lines.Sum(l=>l.ReceivedQuantity+l.RejectedQuantity),x.Lines.Sum(l=>l.OrderedQuantity-l.ReceivedQuantity-l.RejectedQuantity))).ToList();

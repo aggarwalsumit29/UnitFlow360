@@ -15,6 +15,7 @@ public partial class ItemEditorWindow : Window
         _itemId = itemId;
         HeadingText.Text = itemId.HasValue ? "Edit Item" : "New Item";
         CategoryBox.ItemsSource = _service.GetActiveCategories();
+        PreferredSupplierBox.ItemsSource = _service.GetActiveSuppliers();
         if (itemId.HasValue)
         {
             var item = _service.GetItem(itemId.Value);
@@ -32,6 +33,7 @@ public partial class ItemEditorWindow : Window
             DescriptionBox.Text = item.Description ?? string.Empty;
             ReorderLevelBox.Text = item.ReorderLevel.ToString(CultureInfo.CurrentCulture);
             TargetStockLevelBox.Text = item.TargetStockLevel.ToString(CultureInfo.CurrentCulture);
+            PreferredSupplierBox.SelectedValue = item.PreferredSupplierId;
         }
         else if (CategoryBox.Items.Count > 0) CategoryBox.SelectedIndex = 0;
     }
@@ -47,7 +49,7 @@ public partial class ItemEditorWindow : Window
             if (!decimal.TryParse(TargetStockLevelBox.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var target))
                 throw new InvalidOperationException("Enter a valid target stock level.");
             _service.SaveItem(_itemId, CodeBox.Text, NameBox.Text, categoryId,
-                UnitBox.Text, DescriptionBox.Text, reorder, target);
+                UnitBox.Text, DescriptionBox.Text, reorder, target, PreferredSupplierBox.SelectedValue is int supplierId ? supplierId : null);
             DialogResult = true;
         }
         catch (Exception ex)

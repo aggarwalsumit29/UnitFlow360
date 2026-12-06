@@ -12,13 +12,17 @@ public sealed record DashboardSnapshot(int ActiveItems, decimal OnHand, decimal 
 
 public sealed class FulfilmentWorkflowService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+    public FulfilmentWorkflowService() : this(DatabaseBootstrapper.CreateDbContext) { }
+    public FulfilmentWorkflowService(Func<UnitFlow360DbContext> contextFactory) => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+
  public string CreatePacking(string orderNumber,DateTime date,IEnumerable<PackingLineInput> input,int packageCount,string? packageDescription=null,string? notes=null)
  {
   var rows=input.ToList();
   if(rows.Count==0||rows.Any(x=>x.Quantity<=0||decimal.Round(x.Quantity,3)!=x.Quantity)) throw new InvalidOperationException("Enter positive packing quantities with at most 3 decimal places.");
   if(rows.GroupBy(x=>x.SalesOrderLineId).Any(g=>g.Count()>1)) throw new InvalidOperationException("A sales order line can appear only once in a packing document.");
   if(packageCount<=0) throw new InvalidOperationException("Package count must be at least one.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var order=db.SalesOrders.Include(x=>x.Lines).SingleOrDefault(x=>x.OrderNumber==orderNumber.Trim())??throw new InvalidOperationException("Sales order not found.");
   if(order.Status is not ("Confirmed" or "PartiallyDispatched")) throw new InvalidOperationException("Only confirmed orders can be packed.");
@@ -36,7 +40,7 @@ public sealed class FulfilmentWorkflowService
 
  public IReadOnlyList<PackingRegisterRow> GetPackingRegister(string? search=null)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var q=db.PackingDocuments.AsNoTracking().Include(x=>x.SalesOrder).Include(x=>x.Lines).AsQueryable();
   if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim().ToLowerInvariant();q=q.Where(x=>x.PackingNumber.ToLower().Contains(t)||x.SalesOrder!.OrderNumber.ToLower().Contains(t)||x.SalesOrder.PartyNameSnapshot.ToLower().Contains(t));}
   return q.OrderByDescending(x=>x.PackingDate).Select(x=>new PackingRegisterRow(x.PackingNumber,x.PackingDate,x.SalesOrder!.OrderNumber,x.SalesOrder.PartyNameSnapshot,x.PackageCount,x.Lines.Count,x.Lines.Sum(l=>l.Quantity),x.Status)).ToList();
@@ -49,7 +53,7 @@ public sealed class FulfilmentWorkflowService
   if(rows.Count==0||rows.Any(x=>x.Quantity<=0||decimal.Round(x.Quantity,3)!=x.Quantity)) throw new InvalidOperationException("Enter positive returned quantities with at most 3 decimal places.");
   if(rows.GroupBy(x=>x.DispatchLineId).Any(g=>g.Count()>1)) throw new InvalidOperationException("A dispatch line can appear only once in a return.");
   if(rows.Any(x=>x.Disposition is not ("Usable" or "Damaged" or "Rejected"))) throw new InvalidOperationException("Choose Usable, Damaged or Rejected for every returned line.");
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   using var tx=db.Database.BeginTransaction();
   var dispatch=db.DispatchDocuments.Include(x=>x.Lines).SingleOrDefault(x=>x.DispatchNumber==dispatchNumber.Trim())??throw new InvalidOperationException("Dispatch document not found.");
   var lines=dispatch.Lines.ToDictionary(x=>x.Id);
@@ -68,7 +72,7 @@ public sealed class FulfilmentWorkflowService
 
  public IReadOnlyList<ReturnRegisterRow> GetReturnRegister(string? search=null)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var q=db.CustomerReturns.AsNoTracking().Include(x=>x.Lines).AsQueryable();
   if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim().ToLowerInvariant();q=q.Where(x=>x.ReturnNumber.ToLower().Contains(t)||x.Reason.ToLower().Contains(t));}
   return q.OrderByDescending(x=>x.ReturnDate).Select(x=>new ReturnRegisterRow(x.ReturnNumber,x.ReturnDate,x.DispatchDocument!.DispatchNumber,x.Reason,x.Status,x.Lines.Sum(l=>l.Quantity))).ToList();
@@ -77,7 +81,7 @@ public sealed class FulfilmentWorkflowService
 
  public IReadOnlyList<(int Id,string ItemCode,string ItemName,decimal Ordered,decimal Packed,decimal Dispatched,decimal Pending)> GetPackableOrderLines(string orderNumber)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var order=db.SalesOrders.Include(x=>x.Lines).SingleOrDefault(x=>x.OrderNumber==orderNumber.Trim())??throw new InvalidOperationException("Sales order not found.");
   var ids=order.Lines.Select(x=>x.Id).ToList();
   var packed=db.PackingLines.Where(x=>ids.Contains(x.SalesOrderLineId)).GroupBy(x=>x.SalesOrderLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
@@ -86,15 +90,16 @@ public sealed class FulfilmentWorkflowService
  }
  public IReadOnlyList<(int Id,string ItemCode,string ItemName,decimal Dispatched,decimal Returned)> GetReturnableDispatchLines(string dispatchNumber)
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var doc=db.DispatchDocuments.Include(x=>x.Lines).SingleOrDefault(x=>x.DispatchNumber==dispatchNumber.Trim())??throw new InvalidOperationException("Dispatch document not found.");
   var ids=doc.Lines.Select(x=>x.Id).ToList();
   var returned=db.CustomerReturnLines.Where(x=>ids.Contains(x.DispatchLineId)).GroupBy(x=>x.DispatchLineId).Select(g=>new {Id=g.Key,Qty=g.Sum(x=>x.Quantity)}).ToDictionary(x=>x.Id,x=>x.Qty);
   return doc.Lines.Select(x=>(x.Id,x.ItemCodeSnapshot,x.ItemNameSnapshot,x.Quantity,returned.GetValueOrDefault(x.Id))).ToList();
  }
-\n public DashboardSnapshot GetDashboard()
+
+ public DashboardSnapshot GetDashboard()
  {
-  using var db=DatabaseBootstrapper.CreateDbContext();
+  using var db=_contextFactory();
   var active=db.Items.AsNoTracking().Where(x=>x.IsActive).ToList();
   var movements=db.StockMovementLines.AsNoTracking().Select(x=>new {x.ItemId,x.Quantity,Type=x.StockMovement!.MovementType}).ToList();
   var activeIds=active.Select(x=>x.Id).ToList();

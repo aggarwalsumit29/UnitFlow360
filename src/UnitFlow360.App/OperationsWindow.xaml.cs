@@ -1,7 +1,10 @@
-using System.Globalization;\nusing System.IO;
+using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;\nusing Microsoft.Win32;
+using System.Windows.Media;
+using System.Windows.Documents;
+using Microsoft.Win32;
 using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Data;
 using UnitFlow360.Infrastructure.Services;
@@ -14,7 +17,8 @@ public partial class OperationsWindow : Window
  private readonly FulfilmentWorkflowService _fulfilment=new();
  private readonly AuditService _audit=new();
  private readonly DispatchService _dispatch=new();
- private readonly ConsolidatedDispatchService _consolidatedDispatch=new();\n private readonly DatabaseMaintenanceService _maintenance=new();
+ private readonly ConsolidatedDispatchService _consolidatedDispatch=new();
+ private readonly DatabaseMaintenanceService _maintenance=new();
 
  public OperationsWindow()
  {
@@ -30,6 +34,9 @@ public partial class OperationsWindow : Window
    ReservedText.Text=d.Reserved.ToString("N3",CultureInfo.CurrentCulture);
    AvailableText.Text=d.Available.ToString("N3",CultureInfo.CurrentCulture);
    LowStockText.Text=d.LowStockItems.ToString(CultureInfo.CurrentCulture);
+   PendingOrdersText.Text=d.PendingOrders.ToString(CultureInfo.CurrentCulture);
+   PendingPurchaseText.Text=d.PendingPurchaseOrders.ToString(CultureInfo.CurrentCulture);
+   RecentDispatchText.Text=d.RecentDispatches.ToString(CultureInfo.CurrentCulture);
    RequestsGrid.ItemsSource=_purchases.GetPurchaseRequests();
    DispatchGrid.ItemsSource=_dispatch.GetRegister();
    PurchaseOrdersGrid.ItemsSource=_purchases.GetPurchaseOrders();
@@ -64,7 +71,63 @@ public partial class OperationsWindow : Window
    RefreshAll();
   } catch(Exception ex){ShowError(ex);}
  }
-\n
+
+
+
+
+ private void PrintDispatch_Click(object sender,RoutedEventArgs e)
+ {
+  if(DispatchGrid.SelectedItem is not DispatchRegisterRow selected){MessageBox.Show("Select a dispatch document first.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+  try {
+   var d=_dispatch.GetPrintDetails(selected.DispatchNumber);
+   var doc=new FlowDocument {PagePadding=new Thickness(40),ColumnWidth=1000};
+   doc.Blocks.Add(new Paragraph(new Run("UNITFLOW360 - DISPATCH NOTE")){FontSize=20,FontWeight=FontWeights.Bold,TextAlignment=TextAlignment.Center});
+   doc.Blocks.Add(new Paragraph(new Run($"Dispatch: {d.DispatchNumber}     Date: {d.DispatchDate:dd-MMM-yyyy}")));
+   doc.Blocks.Add(new Paragraph(new Run($"Customer: {d.Party}")));
+   doc.Blocks.Add(new Paragraph(new Run($"Transporter: {d.Transporter}     Vehicle: {d.Vehicle}     LR/Bilty: {d.LrNumber}")));
+   var table=CreatePrintTable(new[]{"Order No.","Item Code","Item Name","Unit","Quantity"});
+   foreach(var line in d.Lines)AddPrintRow(table,new[]{line.OrderNumber,line.ItemCode,line.ItemName,line.Unit,line.Quantity.ToString("0.###")});
+   doc.Blocks.Add(table);
+   doc.Blocks.Add(new Paragraph(new Run("Notes: "+d.Notes)));
+   PrintFlowDocument(doc,"Dispatch "+d.DispatchNumber);
+  }catch(Exception ex){ShowError(ex);}
+ }
+ private void PrintPacking_Click(object sender,RoutedEventArgs e)
+ {
+  if(PackingGrid.SelectedItem is not PackingRegisterRow selected){MessageBox.Show("Select a packing document first.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+  try {
+   var d=_fulfilment.GetPackingPrintDetails(selected.Number);
+   var doc=new FlowDocument {PagePadding=new Thickness(40),ColumnWidth=1000};
+   doc.Blocks.Add(new Paragraph(new Run("UNITFLOW360 - PACKING SLIP")){FontSize=20,FontWeight=FontWeights.Bold,TextAlignment=TextAlignment.Center});
+   doc.Blocks.Add(new Paragraph(new Run($"Packing No: {d.PackingNumber}     Date: {d.Date:dd-MMM-yyyy}")));
+   doc.Blocks.Add(new Paragraph(new Run($"Customer: {d.Party}     Sales Order: {d.OrderNumber}")));
+   doc.Blocks.Add(new Paragraph(new Run($"Packages: {d.PackageCount}     Description: {d.Description}")));
+   var table=CreatePrintTable(new[]{"Item Code","Item Name","Packed Quantity"});
+   foreach(var line in d.Lines)AddPrintRow(table,new[]{line.ItemCode,line.ItemName,line.Quantity.ToString("0.###")});
+   doc.Blocks.Add(table);
+   doc.Blocks.Add(new Paragraph(new Run("Notes: "+d.Notes)));
+   PrintFlowDocument(doc,"Packing "+d.PackingNumber);
+  }catch(Exception ex){ShowError(ex);}
+ }
+ private static System.Windows.Documents.Table CreatePrintTable(string[] headers)
+ {
+  var table=new System.Windows.Documents.Table {CellSpacing=0,BorderBrush=Brushes.Gray,BorderThickness=new Thickness(1)};
+  foreach(var _ in headers)table.Columns.Add(new TableColumn());
+  var group=new TableRowGroup();var header=new TableRow();
+  foreach(var h in headers)header.Cells.Add(new TableCell(new Paragraph(new Run(h)){FontWeight=FontWeights.Bold}){Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(0,0,1,1),Background=new SolidColorBrush(Color.FromRgb(235,241,246))});
+  group.Rows.Add(header);table.RowGroups.Add(group);return table;
+ }
+ private static void AddPrintRow(System.Windows.Documents.Table table,string[] values)
+ {
+  var row=new TableRow();foreach(var value in values)row.Cells.Add(new TableCell(new Paragraph(new Run(value))){Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(0,0,1,1)});
+  table.RowGroups[0].Rows.Add(row);
+ }
+ private void PrintFlowDocument(FlowDocument document,string description)
+ {
+  var dialog=new PrintDialog();if(dialog.ShowDialog()!=true)return;
+  document.PageWidth=dialog.PrintableAreaWidth;document.PageHeight=dialog.PrintableAreaHeight;
+  dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator,description);
+ }
 
  private void ExportRequests_Click(object sender,RoutedEventArgs e)
  {
@@ -103,7 +166,20 @@ public partial class OperationsWindow : Window
   try {File.WriteAllText(dialog.FileName,csv,new System.Text.UTF8Encoding(true));MessageBox.Show("CSV exported successfully.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);}
   catch(Exception ex){ShowError(ex);}
  }
-\n private void CheckIntegrity_Click(object sender,RoutedEventArgs e)
+
+
+ private void RestoreBackup_Click(object sender,RoutedEventArgs e)
+ {
+  var dialog=new OpenFileDialog {Title="Select a verified UnitFlow360 backup",Filter="SQLite database backup (*.db)|*.db|All files (*.*)|*.*",CheckFileExists=true};
+  if(dialog.ShowDialog(this)!=true)return;
+  if(MessageBox.Show("Restore this backup? Current data will be replaced. A safety copy of the current database will be created first.","Confirm database restore",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+  try {
+   var safety=_maintenance.RestoreBackup(dialog.FileName);
+   MessageBox.Show("Backup restored and integrity verified.\nSafety copy of the previous database:\n"+safety+"\n\nClose and reopen UnitFlow360 before continuing.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+  }catch(Exception ex){ShowError(ex);}
+ }
+
+ private void CheckIntegrity_Click(object sender,RoutedEventArgs e)
  {
   try {
    var result=_maintenance.CheckCurrentDatabase();
@@ -117,7 +193,8 @@ public partial class OperationsWindow : Window
   try {var path=_maintenance.CreateBackup(dialog.FileName);MessageBox.Show("Backup created and verified:\n"+path,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);}
   catch(Exception ex){ShowError(ex);}
  }
-\n private void NewRequest_Click(object sender,RoutedEventArgs e)
+
+ private void NewRequest_Click(object sender,RoutedEventArgs e)
  {
   var value=Prompt("New Purchase Request","Enter one item per line in this format: ITEM CODE | QUANTITY\nExample: RM-001 | 25\nUse item codes from the Item Master.");
   if(value is null)return;
@@ -179,7 +256,8 @@ public partial class OperationsWindow : Window
    RefreshAll();
   } catch(Exception ex){ShowError(ex);}
  }
-\n private void NewPurchaseOrder_Click(object sender,RoutedEventArgs e)
+
+ private void NewPurchaseOrder_Click(object sender,RoutedEventArgs e)
  {
   var supplierCode=Prompt("New Purchase Order","Enter supplier code exactly as shown in Supplier Master.");
   if(supplierCode is null)return;
