@@ -102,6 +102,30 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<decimal>("DiscountPercent").HasPrecision(5, 2).HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("SalesOrderId"); b.HasIndex("ItemId"); b.ToTable("SalesOrderLines");
         });
+
+        modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovement", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("DocumentNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("MovementType").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<DateTime>("MovementDate").HasColumnType("TEXT");
+            b.Property<string>("Reference").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("DocumentNumber").IsUnique();
+            b.HasIndex("MovementDate"); b.ToTable("StockMovements");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovementLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("StockMovementId").HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("Quantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("StockMovementId"); b.HasIndex("ItemId"); b.ToTable("StockMovementLines");
+        });
         modelBuilder.Entity("UnitFlow360.Core.Entities.Item", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.ItemCategory", "Category").WithMany("Items")
@@ -122,6 +146,15 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.Navigation("SalesOrder"); b.Navigation("Item");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovementLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.StockMovement", "StockMovement").WithMany("Lines")
+                .HasForeignKey("StockMovementId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", "Item").WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("StockMovement"); b.Navigation("Item");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovement", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.ItemCategory", b => b.Navigation("Items"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.Item", b => b.Navigation("Category"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SalesOrder", b => { b.Navigation("Lines"); b.Navigation("Party"); });

@@ -12,6 +12,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
     public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockMovementLine> StockMovementLines => Set<StockMovementLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -102,6 +104,34 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasOne(x => x.Item).WithMany()
                 .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.SalesOrderId);
+        });
+
+        modelBuilder.Entity<StockMovement>(entity =>
+        {
+            entity.ToTable("StockMovements");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.MovementType).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Reference).HasMaxLength(100);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => x.DocumentNumber).IsUnique();
+            entity.HasIndex(x => x.MovementDate);
+        });
+
+        modelBuilder.Entity<StockMovementLine>(entity =>
+        {
+            entity.ToTable("StockMovementLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.HasOne(x => x.StockMovement).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.StockMovementId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Item).WithMany()
+                .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.StockMovementId);
+            entity.HasIndex(x => x.ItemId);
         });
     }
 }

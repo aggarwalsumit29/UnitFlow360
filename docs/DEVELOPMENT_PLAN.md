@@ -35,10 +35,9 @@
 
 ## Milestone 3 — Inventory
 
-- Opening stock.
-- Stock receipts and issues.
-- Stock ledger.
-- On-hand, reserved, and available quantities.
+- [x] Opening stock, stock receipts and issues (initial movement ledger foundation).
+- [x] Stock ledger persistence and item-level on-hand calculation.
+- [ ] On-hand, reserved, and available quantities (reservation integration remains pending).
 - Reorder and low-stock indicators.
 
 **Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
