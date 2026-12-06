@@ -9,6 +9,7 @@
             <StackPanel><TextBlock Text="Procurement Management" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Purchase orders, outstanding quantities and goods receipt register." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="＋ New Purchase Order" Click="NewPurchaseOrder_Click" Padding="16,9" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                <Button Content="Reports" Click="Reports_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Confirm Order" Click="ConfirmPurchaseOrder_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Receive Goods" Click="ReceiveGoods_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Refresh" Click="Refresh_Click" Padding="14,9"/>
