@@ -8,6 +8,7 @@ public sealed record SalesOrderPartyOption(int Id, string Code, string Name, dec
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
+public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);
 
 public sealed class SalesOrderService
 {
@@ -169,6 +170,30 @@ public sealed class SalesOrderService
                 order.Status, order.Lines.Count, ordered, sent, Math.Max(0m, ordered - sent),
                 decimal.Round(gross - discount, 2));
         }).ToList();
+    }
+    public IReadOnlyList<PendingOrderAgeingRow> GetPendingOrdersAtLeastDaysOld(int minimumAgeDays = 15)
+    {
+        if (minimumAgeDays < 0) throw new ArgumentOutOfRangeException(nameof(minimumAgeDays));
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
+            .OrderBy(x => x.OrderDate).ThenBy(x => x.Id).ToList();
+        var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => lineIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId)
+            .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.LineId, x => x.Quantity);
+        var cutoff = DateTime.Today.AddDays(-minimumAgeDays);
+        return orders.Select(order =>
+        {
+            var ordered = order.Lines.Sum(line => line.Quantity);
+            var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
+            var pending = Math.Max(0m, ordered - sent);
+            return new PendingOrderAgeingRow(order.OrderNumber, order.OrderDate, order.PartyCodeSnapshot,
+                order.PartyNameSnapshot, order.Status, order.Lines.Count, ordered, sent, pending,
+                Math.Max(0, (DateTime.Today - order.OrderDate.Date).Days));
+        }).Where(x => x.PendingQuantity > 0 && x.OrderDate.Date <= cutoff)
+          .OrderByDescending(x => x.AgeDays).ThenBy(x => x.OrderDate).ToList();
     }
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {
