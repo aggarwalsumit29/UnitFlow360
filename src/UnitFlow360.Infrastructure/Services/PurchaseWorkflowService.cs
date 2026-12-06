@@ -75,6 +75,7 @@ public sealed class PurchaseWorkflowService
   foreach(var l in q.Lines) { var i=items[l.ItemId]; po.Lines.Add(new PurchaseOrderLine { ItemId=i.Id,ItemCodeSnapshot=i.Code,ItemNameSnapshot=i.Name,UnitSnapshot=i.UnitOfMeasure,OrderedQuantity=l.Quantity,UnitPrice=l.UnitPrice }); }
   db.PurchaseOrders.Add(po); q.Status="Selected";
   var request=db.PurchaseRequests.Include(x=>x.Lines).Single(x=>x.Id==q.PurchaseRequestId);
+  foreach(var pl in po.Lines) { var requestLine=request.Lines.Single(x=>x.ItemId==pl.ItemId); var remaining=requestLine.Quantity-requestLine.OrderedQuantity; if(pl.OrderedQuantity>remaining) throw new InvalidOperationException($"Purchase order quantity exceeds remaining requested quantity for {requestLine.ItemCodeSnapshot}. Remaining: {remaining:0.###}."); }
   foreach(var l in request.Lines) l.OrderedQuantity+=po.Lines.Where(p=>p.ItemId==l.ItemId).Sum(p=>p.OrderedQuantity);
   request.Status=request.Lines.All(x=>x.OrderedQuantity>=x.Quantity)?"Ordered":"PartiallyOrdered";
   db.SaveChanges(); Audit(db,"Created","PurchaseOrder",number,$"From quotation {q.QuotationNumber}"); db.SaveChanges(); tx.Commit(); return number;
