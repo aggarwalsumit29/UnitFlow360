@@ -273,6 +273,36 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Pending Order Ageing" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Pending Orders – 15 Days and Older" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                            <TextBlock Text="Open customer orders with outstanding quantities, sorted from the oldest order first. Partially dispatched orders remain visible until fully fulfilled." Foreground="#667788" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Refresh" Click="RefreshPendingAgeing_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Export CSV" Click="ExportPendingAgeing_Click" Padding="14,8"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Grid.Row="1" x:Name="PendingAgeingSummaryText" Margin="0,0,0,10" FontWeight="SemiBold" Foreground="#17324D"/>
+                    <DataGrid x:Name="PendingAgeingGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="145"/>
+                            <DataGridTextColumn Header="Order Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
+                            <DataGridTextColumn Header="Age (Days)" Binding="{Binding AgeDays}" Width="90"/>
+                            <DataGridTextColumn Header="Party Code" Binding="{Binding PartyCode}" Width="100"/>
+                            <DataGridTextColumn Header="Party Name" Binding="{Binding PartyName}" Width="*"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="125"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="65"/>
+                            <DataGridTextColumn Header="Ordered Qty" Binding="{Binding OrderedQuantity, StringFormat=N3}" Width="105"/>
+                            <DataGridTextColumn Header="Dispatched Qty" Binding="{Binding DispatchedQuantity, StringFormat=N3}" Width="115"/>
+                            <DataGridTextColumn Header="Pending Qty" Binding="{Binding PendingQuantity, StringFormat=N3}" Width="105"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="Dispatch" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
