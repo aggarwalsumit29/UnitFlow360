@@ -22,6 +22,60 @@
         </Border>
 
         <TabControl Grid.Row="1" Margin="22" Background="Transparent">
+            <TabItem Header="Dashboard" Padding="18,8">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="UnitFlow360 Dashboard" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                                <TextBlock Text="Live overview of inventory health, customer orders and dispatch activity." Foreground="#667788" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Refresh Dashboard" Click="RefreshDashboard_Click" Padding="16,9"/>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Active Items" Foreground="#667788"/><TextBlock x:Name="DashActiveItems" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Out of Stock" Foreground="#667788"/><TextBlock x:Name="DashOutOfStock" FontSize="27" FontWeight="Bold" Foreground="#B42318"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Reorder Required" Foreground="#667788"/><TextBlock x:Name="DashReorder" FontSize="27" FontWeight="Bold" Foreground="#B54708"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Active Customers" Foreground="#667788"/><TextBlock x:Name="DashCustomers" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Active Suppliers" Foreground="#667788"/><TextBlock x:Name="DashSuppliers" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Draft Orders" Foreground="#667788"/><TextBlock x:Name="DashDraftOrders" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Open Orders" Foreground="#667788"/><TextBlock x:Name="DashOpenOrders" FontSize="27" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Partially Dispatched" Foreground="#667788"/><TextBlock x:Name="DashPartialOrders" FontSize="27" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Overdue Orders" Foreground="#667788"/><TextBlock x:Name="DashOverdueOrders" FontSize="27" FontWeight="Bold" Foreground="#B42318"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Orders 15+ Days Old" Foreground="#667788"/><TextBlock x:Name="DashAgeingOrders" FontSize="27" FontWeight="Bold" Foreground="#B54708"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Dispatches This Month" Foreground="#667788"/><TextBlock x:Name="DashMonthlyDispatches" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                            <Border Width="190" Background="White" CornerRadius="8" Padding="14" Margin="0,0,10,10"><StackPanel><TextBlock Text="Qty Dispatched This Month" Foreground="#667788"/><TextBlock x:Name="DashMonthlyDispatchQty" FontSize="27" FontWeight="Bold" Foreground="#17324D"/></StackPanel></Border>
+                        </WrapPanel>
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="Oldest Pending Customer Orders" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardPendingOrdersGrid" Height="270" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="32">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="125"/>
+                                        <DataGridTextColumn Header="Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                                        <DataGridTextColumn Header="Customer" Binding="{Binding PartyName}" Width="*"/>
+                                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120"/>
+                                        <DataGridTextColumn Header="Pending Lines" Binding="{Binding PendingLines}" Width="95"/>
+                                        <DataGridTextColumn Header="Age" Binding="{Binding AgeDays}" Width="65"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Customer-wise Pending Summary" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardPartyAgeingGrid" Height="270" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="32">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Customer" Binding="{Binding PartyName}" Width="*"/>
+                                        <DataGridTextColumn Header="Open Orders" Binding="{Binding OpenOrders}" Width="90"/>
+                                        <DataGridTextColumn Header="Pending Lines" Binding="{Binding PendingLines}" Width="95"/>
+                                        <DataGridTextColumn Header="Oldest Age" Binding="{Binding OldestAgeDays}" Width="85"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Items" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
