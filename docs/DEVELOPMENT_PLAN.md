@@ -94,7 +94,9 @@
 
 - Sales returns and inspection disposition.
 - Inventory and stock-ledger reports.
-- Party order history and pending-order ageing.
+- [x] Customer-wise order history showing order date, status, line count, ordered quantity, dispatched quantity, pending quantity and net amount.
+- [x] Export customer-wise order history to CSV.
+- Pending-order ageing dashboard and oldest outstanding order tracking.
 - Dispatch and purchase registers.
 - PDF/Excel export and printing.
 - Dashboard indicators.
