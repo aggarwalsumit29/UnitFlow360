@@ -48,6 +48,7 @@ public partial class AddInventoryMovements : Migration
             });
 
         migrationBuilder.CreateIndex("IX_StockMovements_DocumentNumber", "StockMovements", "DocumentNumber", unique: true);
+        migrationBuilder.CreateIndex("IX_StockMovements_MovementDate", "StockMovements", "MovementDate");
         migrationBuilder.CreateIndex("IX_StockMovementLines_StockMovementId", "StockMovementLines", "StockMovementId");
         migrationBuilder.CreateIndex("IX_StockMovementLines_ItemId", "StockMovementLines", "ItemId");
     }

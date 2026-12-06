@@ -11,8 +11,8 @@ public sealed class InventoryService
     {
         ArgumentNullException.ThrowIfNull(entries);
         var type = (movementType ?? string.Empty).Trim();
-        if (type is not ("Opening" or "Receipt" or "Issue" or "Adjustment"))
-            throw new InvalidOperationException("Movement type must be Opening, Receipt, Issue or Adjustment.");
+        if (type is not ("Opening" or "Receipt" or "Issue" or "Adjustment" or "AdjustmentOut"))
+            throw new InvalidOperationException("Movement type must be Opening, Receipt, Issue, Adjustment or AdjustmentOut.");
 
         var requested = entries.ToList();
         if (requested.Count == 0)
@@ -68,10 +68,13 @@ public sealed class InventoryService
         var issues = db.StockMovementLines
             .Where(x => x.ItemId == itemId && x.StockMovement!.MovementType == "Issue")
             .Sum(x => (decimal?)x.Quantity) ?? 0m;
-        var adjustments = db.StockMovementLines
+        var adjustmentsIn = db.StockMovementLines
             .Where(x => x.ItemId == itemId && x.StockMovement!.MovementType == "Adjustment")
             .Sum(x => (decimal?)x.Quantity) ?? 0m;
-        return receipts - issues + adjustments;
+        var adjustmentsOut = db.StockMovementLines
+            .Where(x => x.ItemId == itemId && x.StockMovement!.MovementType == "AdjustmentOut")
+            .Sum(x => (decimal?)x.Quantity) ?? 0m;
+        return receipts - issues + adjustmentsIn - adjustmentsOut;
     }
 
     public IReadOnlyList<StockMovement> GetLedger(int? itemId = null)
