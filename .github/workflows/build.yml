@@ -14,10 +14,10 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Check out main branch
+      - name: Check out proposed commit
         uses: actions/checkout@v6.0.3
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -39,6 +39,15 @@ jobs:
       - name: Package Windows build
         shell: pwsh
         run: Compress-Archive -Path artifacts/UnitFlow360-win-x64/* -DestinationPath artifacts/UnitFlow360-Windows-x64.zip -Force
+
+      - name: Upload Windows ZIP for pull request testing
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnitFlow360-Build-56-Windows-x64
+          path: artifacts/UnitFlow360-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Publish downloadable build as GitHub Release
         if: github.event_name != 'pull_request'

@@ -28,6 +28,8 @@
                     <TextBlock Text="Target stock level" Margin="0,14,0,5" Foreground="#425466"/>
                     <TextBox x:Name="TargetStockLevelBox" Height="34" Padding="8" Text="0"/>
                     <TextBlock Text="Set both stock levels to 0 if you do not want low-stock alerts for this item." Foreground="#667788" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                    <TextBlock Text="Preferred supplier" Margin="0,14,0,5" Foreground="#425466"/>
+                    <ComboBox x:Name="PreferredSupplierBox" Height="34" Padding="6" DisplayMemberPath="Name" SelectedValuePath="Id"/>
                     <TextBlock Text="Description" Margin="0,14,0,5" Foreground="#425466"/>
                     <TextBox x:Name="DescriptionBox" Height="65" Padding="8" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="1000"/>
                 </StackPanel>

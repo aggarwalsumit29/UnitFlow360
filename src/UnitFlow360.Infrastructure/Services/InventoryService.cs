@@ -171,6 +171,7 @@ public sealed class InventoryService
             });
         }
         db.StockMovements.Add(movement);
+        db.AuditEntries.Add(new AuditEntry { Action = "Posted", EntityType = "StockMovement", EntityKey = movement.DocumentNumber, Details = $"{type}; {movement.Lines.Count} lines" });
         db.SaveChanges();
         transaction.Commit();
         return movement.DocumentNumber;

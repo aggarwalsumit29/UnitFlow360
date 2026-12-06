@@ -6,6 +6,7 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
+public sealed record ItemDemandRow(string ItemCode,string ItemName,string Unit,decimal Ordered,decimal Dispatched,decimal Pending,int OrderCount);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 
 public sealed class SalesOrderService
@@ -146,6 +147,27 @@ public sealed class SalesOrderService
             decimal.Round(gross, 2), decimal.Round(discount, 2), decimal.Round(gross - discount, 2), overdue, daysToDue);
     }
 
+
+
+    public IReadOnlyList<ItemDemandRow> GetItemDemand(string? search = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var active = db.SalesOrderLines.AsNoTracking()
+            .Where(x => x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched")
+            .Select(x => new { x.Id, x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot, x.Quantity, x.SalesOrderId })
+            .ToList();
+        var ids = active.Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        var rows = active.GroupBy(x => new { x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot })
+            .Select(g => new ItemDemandRow(g.Key.ItemCodeSnapshot,g.Key.ItemNameSnapshot,g.Key.UnitOfMeasureSnapshot,
+                g.Sum(x=>x.Quantity),g.Sum(x=>dispatched.GetValueOrDefault(x.Id)),
+                g.Sum(x=>x.Quantity-dispatched.GetValueOrDefault(x.Id)),g.Select(x=>x.SalesOrderId).Distinct().Count()))
+            .OrderByDescending(x=>x.Pending).ToList();
+        if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim();rows=rows.Where(x=>x.ItemCode.Contains(t,StringComparison.OrdinalIgnoreCase)||x.ItemName.Contains(t,StringComparison.OrdinalIgnoreCase)).ToList();}
+        return rows;
+    }
 
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {

@@ -6,6 +6,7 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record ItemListRow(int Id, string Code, string Name, string CategoryName, string UnitOfMeasure, string Status, string? Description);
 public sealed record CategoryOption(int Id, string Name);
+public sealed record SupplierOption(int Id, string Code, string Name);
 public sealed record CategoryListRow(int Id, string Name, string? Description, string Status, int ItemCount);
 
 public sealed class ItemMasterService
@@ -40,6 +41,13 @@ public sealed class ItemMasterService
             .OrderBy(x => x.Name).Select(x => new CategoryOption(x.Id, x.Name)).ToList();
     }
 
+    public IReadOnlyList<SupplierOption> GetActiveSuppliers()
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        return db.Suppliers.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name)
+            .Select(x => new SupplierOption(x.Id, x.Code, x.Name)).ToList();
+    }
+
     public Item? GetItem(int id)
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
@@ -47,7 +55,7 @@ public sealed class ItemMasterService
     }
 
     public void SaveItem(int? id, string code, string name, int categoryId, string unit,
-        string? description, decimal reorderLevel = 0, decimal targetStockLevel = 0)
+        string? description, decimal reorderLevel = 0, decimal targetStockLevel = 0, int? preferredSupplierId = null)
     {
         code = code.Trim().ToUpperInvariant();
         name = name.Trim();
@@ -65,6 +73,8 @@ public sealed class ItemMasterService
             throw new InvalidOperationException("Target stock level cannot be lower than reorder level.");
 
         using var db = DatabaseBootstrapper.CreateDbContext();
+        if (preferredSupplierId.HasValue && !db.Suppliers.Any(x => x.Id == preferredSupplierId.Value && x.IsActive))
+            throw new InvalidOperationException("Select an active preferred supplier.");
         if (!db.ItemCategories.Any(x => x.Id == categoryId && x.IsActive))
             throw new InvalidOperationException("Select an active category.");
         if (db.Items.Any(x => x.Code == code && x.Id != id))
@@ -89,6 +99,7 @@ public sealed class ItemMasterService
         item.Description = description;
         item.ReorderLevel = reorderLevel;
         item.TargetStockLevel = targetStockLevel;
+        item.PreferredSupplierId = preferredSupplierId;
         db.SaveChanges();
     }
 

@@ -280,6 +280,15 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Operations Centre" Padding="18,8">
+                <Grid Margin="16">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="650">
+                        <TextBlock Text="Procurement &amp; Fulfilment Operations" FontSize="24" FontWeight="SemiBold" Foreground="#17324D" TextAlignment="Center"/>
+                        <TextBlock Text="Create purchase requests and purchase orders, receive supplier goods, pack customer orders, record returns and review audit history." TextWrapping="Wrap" TextAlignment="Center" Foreground="#667788" Margin="0,10,0,22"/>
+                        <Button Content="Open Operations Centre" Click="OpenOperations_Click" Padding="22,12" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <Border Grid.Row="2" Background="White" Padding="18,9">

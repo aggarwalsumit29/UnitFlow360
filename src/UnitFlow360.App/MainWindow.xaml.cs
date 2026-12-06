@@ -381,6 +381,14 @@ public partial class MainWindow : Window
         if (new SupplierEditorWindow(supplier) { Owner = this }.ShowDialog() == true) LoadSuppliers();
     }
 
+    private void OpenOperations_Click(object sender, RoutedEventArgs e)
+    {
+        new OperationsWindow { Owner = this }.ShowDialog();
+        LoadInventory();
+        LoadDispatches();
+        LoadSalesOrders();
+    }
+
     private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // Selection is used by the Edit and Deactivate actions.

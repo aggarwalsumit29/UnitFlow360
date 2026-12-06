@@ -6,6 +6,9 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record DispatchableOrderRow(string OrderNumber, DateTime OrderDate, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity);
 public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, string ItemCode, string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal Pending, decimal UnitPrice);
+public sealed record DispatchPrintDetails(string DispatchNumber,DateTime DispatchDate,string Party,string Transporter,string Vehicle,string LrNumber,string Notes,IReadOnlyList<DispatchPrintLine> Lines);
+public sealed record DispatchPrintLine(string ItemCode,string ItemName,string Unit,decimal Quantity,string OrderNumber);
+public sealed record DispatchOrderHistoryRow(string DispatchNumber, DateTime DispatchDate, string ItemCode, string ItemName, decimal Quantity, decimal OrderedQuantity, decimal RemainingQuantity);
 public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
 
@@ -160,15 +163,21 @@ public sealed class DispatchService
         var totalOrdered = order.Lines.Sum(x => x.Quantity);
         order.Status = totalDispatched >= totalOrdered ? "Dispatched" : "PartiallyDispatched";
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.AuditEntries.Add(new AuditEntry { Action = "Posted", EntityType = "DispatchDocument", EntityKey = number, Details = $"Sales order {order.OrderNumber}; quantity {lines.Sum(x => x.Quantity):0.###}" });
         db.SaveChanges();
         tx.Commit();
         return number;
     }
 
-    public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null)
+    public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null, DateTime? fromDate = null, DateTime? toDate = null, string? party = null, string? transporter = null, string? status = null)
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
         var q = db.DispatchDocuments.AsNoTracking().Include(x => x.Lines).AsQueryable();
+        if (fromDate.HasValue) q = q.Where(x => x.DispatchDate >= fromDate.Value.Date);
+        if (toDate.HasValue) q = q.Where(x => x.DispatchDate < toDate.Value.Date.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(party)) q = q.Where(x => x.PartyNameSnapshot.ToLower().Contains(party.Trim().ToLower()));
+        if (!string.IsNullOrWhiteSpace(transporter)) q = q.Where(x => (x.TransporterName ?? "").ToLower().Contains(transporter.Trim().ToLower()));
+        if (!string.IsNullOrWhiteSpace(status) && status != "All") q = q.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var t = search.Trim().ToLowerInvariant();
@@ -179,6 +188,49 @@ public sealed class DispatchService
             .Select(x => new DispatchRegisterRow(x.DispatchNumber, x.DispatchDate, x.PartyCodeSnapshot,
                 x.PartyNameSnapshot, x.TransporterName ?? "", x.VehicleNumber ?? "", x.LrNumber ?? "",
                 x.Lines.Count, x.Lines.Sum(l => l.Quantity), x.Status)).ToList();
+    }
+
+
+
+    public DispatchPrintDetails GetPrintDetails(string dispatchNumber)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var doc = db.DispatchDocuments.AsNoTracking().Include(x => x.Lines).SingleOrDefault(x => x.DispatchNumber == dispatchNumber.Trim())
+            ?? throw new InvalidOperationException("Dispatch document not found.");
+        var ids = doc.Lines.Select(x => x.SalesOrderLineId).ToList();
+        var orderNumbers = db.SalesOrderLines.AsNoTracking().Where(x => ids.Contains(x.Id))
+            .Select(x => new { x.Id, Order = x.SalesOrder!.OrderNumber }).ToDictionary(x => x.Id, x => x.Order);
+        return new DispatchPrintDetails(doc.DispatchNumber,doc.DispatchDate,doc.PartyNameSnapshot,
+            doc.TransporterName??"",doc.VehicleNumber??"",doc.LrNumber??"",doc.Notes??"",
+            doc.Lines.Select(x=>new DispatchPrintLine(x.ItemCodeSnapshot,x.ItemNameSnapshot,x.UnitOfMeasureSnapshot,x.Quantity,orderNumbers.GetValueOrDefault(x.SalesOrderLineId)??"")).ToList());
+    }
+
+    public IReadOnlyList<DispatchOrderHistoryRow> GetOrderDispatchHistory(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) return Array.Empty<DispatchOrderHistoryRow>();
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var order = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+            ?? throw new InvalidOperationException("Sales order not found.");
+        var ids = order.Lines.Select(x => x.Id).ToList();
+        var rows = db.DispatchLines.AsNoTracking().Include(x => x.DispatchDocument)
+            .Where(x => ids.Contains(x.SalesOrderLineId))
+            .OrderBy(x => x.DispatchDocument!.DispatchDate).ThenBy(x => x.Id)
+            .Select(x => new { x.DispatchDocument!.DispatchNumber, x.DispatchDocument.DispatchDate,
+                x.ItemCodeSnapshot, x.ItemNameSnapshot, x.Quantity, x.SalesOrderLineId })
+            .ToList();
+        var ordered = order.Lines.ToDictionary(x => x.Id, x => x.Quantity);
+        var running = new Dictionary<int, decimal>();
+        var history = new List<DispatchOrderHistoryRow>();
+        foreach (var row in rows)
+        {
+            var cumulative = running.GetValueOrDefault(row.SalesOrderLineId) + row.Quantity;
+            running[row.SalesOrderLineId] = cumulative;
+            history.Add(new DispatchOrderHistoryRow(row.DispatchNumber, row.DispatchDate,
+                row.ItemCodeSnapshot, row.ItemNameSnapshot, row.Quantity, ordered[row.SalesOrderLineId],
+                Math.Max(0m, ordered[row.SalesOrderLineId] - cumulative)));
+        }
+        return history;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
