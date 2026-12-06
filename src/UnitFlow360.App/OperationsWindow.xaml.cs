@@ -411,8 +411,8 @@ public partial class OperationsWindow : Window
   var box=new TextBox {AcceptsReturn=true,AcceptsTab=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,FontFamily=new FontFamily("Consolas"),FontSize=13,Padding=new Thickness(8)};
   Grid.SetRow(box,1);root.Children.Add(box);
   var buttons=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
-  var ok=new Button {Content="Continue",Padding=new Thickness(18,8),MinWidth=100,IsDefault=true,Background=new SolidColorBrush(Color.FromRgb(23,107,135)),Foreground=Brushes.White,BorderThickness=new Thickness(0)};
-  var cancel=new Button {Content="Cancel",Padding=new Thickness(18,8),MinWidth=90,Margin=new Thickness(8,0,0,0),IsCancel=true};
+  var ok=new Button {Content="Continue",Padding=new Thickness(18,8,18,8),MinWidth=100,IsDefault=true,Background=new SolidColorBrush(Color.FromRgb(23,107,135)),Foreground=Brushes.White,BorderThickness=new Thickness(0)};
+  var cancel=new Button {Content="Cancel",Padding=new Thickness(18,8,18,8),MinWidth=90,Margin=new Thickness(8,0,0,0),IsCancel=true};
   ok.Click+=(s,e)=>{dialog.DialogResult=true;};
   buttons.Children.Add(ok);buttons.Children.Add(cancel);Grid.SetRow(buttons,2);root.Children.Add(buttons);
   dialog.Content=root;

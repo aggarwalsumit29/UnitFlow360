@@ -8,6 +8,8 @@ public sealed record PackingLineInput(int SalesOrderLineId, decimal Quantity);
 public sealed record ReturnLineInput(int DispatchLineId, decimal Quantity, string Disposition, string? InspectionNotes = null);
 public sealed record PackingRegisterRow(string Number, DateTime Date, string OrderNumber, string Party, int Packages, int Lines, decimal Quantity, string Status);
 public sealed record ReturnRegisterRow(string Number, DateTime Date, string DispatchNumber, string Reason, string Status, decimal Quantity);
+public sealed record PackingPrintLine(string ItemCode, string ItemName, decimal Quantity);
+public sealed record PackingPrintDetails(string PackingNumber, DateTime Date, string Party, string OrderNumber, int PackageCount, string Description, string Notes, IReadOnlyList<PackingPrintLine> Lines);
 public sealed record DashboardSnapshot(int ActiveItems, decimal OnHand, decimal Reserved, decimal Available, int PendingOrders, int PendingPurchaseOrders, int RecentDispatches, int LowStockItems);
 
 public sealed class FulfilmentWorkflowService
@@ -36,6 +38,20 @@ public sealed class FulfilmentWorkflowService
   var doc=new PackingDocument {PackingNumber=number,SalesOrderId=order.Id,PackingDate=date.Date,PackageCount=packageCount,PackageDescription=Clean(packageDescription),Notes=Clean(notes)};
   foreach(var r in rows) doc.Lines.Add(new PackingLine {SalesOrderLineId=r.SalesOrderLineId,ItemId=lines[r.SalesOrderLineId].ItemId,Quantity=r.Quantity});
   db.PackingDocuments.Add(doc); db.SaveChanges(); Audit(db,"Created","PackingDocument",number,$"Order {orderNumber}; packages {packageCount}"); db.SaveChanges(); tx.Commit(); return number;
+ }
+
+ public PackingPrintDetails GetPackingPrintDetails(string number)
+ {
+  using var db=_contextFactory();
+  var doc=db.PackingDocuments.AsNoTracking().Include(x=>x.SalesOrder).Include(x=>x.Lines)
+   .SingleOrDefault(x=>x.PackingNumber==number.Trim())??throw new InvalidOperationException("Packing document not found.");
+  var lineIds=doc.Lines.Select(x=>x.SalesOrderLineId).ToHashSet();
+  var orderLines=db.SalesOrderLines.AsNoTracking().Where(x=>lineIds.Contains(x.Id)).ToDictionary(x=>x.Id);
+  var lines=doc.Lines.Select(x=>{
+   var orderLine=orderLines[x.SalesOrderLineId];
+   return new PackingPrintLine(orderLine.ItemCodeSnapshot,orderLine.ItemNameSnapshot,x.Quantity);
+  }).ToList();
+  return new PackingPrintDetails(doc.PackingNumber,doc.PackingDate,doc.SalesOrder?.PartyNameSnapshot??"",doc.SalesOrder?.OrderNumber??"",doc.PackageCount,doc.PackageDescription??"",doc.Notes??"",lines);
  }
 
  public IReadOnlyList<PackingRegisterRow> GetPackingRegister(string? search=null)
