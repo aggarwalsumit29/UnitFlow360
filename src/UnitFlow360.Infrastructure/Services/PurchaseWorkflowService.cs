@@ -143,6 +143,17 @@ public sealed class PurchaseWorkflowService
  }
 
 
+
+ public sealed record PurchaseOrderPrintLine(string ItemCode,string ItemName,string Unit,decimal Quantity,decimal Received,decimal UnitPrice);
+ public sealed record PurchaseOrderPrintDetails(string Number,DateTime Date,DateTime? ExpectedDate,string Supplier,string SupplierCode,string Notes,IReadOnlyList<PurchaseOrderPrintLine> Lines);
+ public PurchaseOrderPrintDetails GetPurchaseOrderPrintDetails(string number)
+ {
+  using var db=_contextFactory();
+  var po=db.PurchaseOrders.AsNoTracking().Include(x=>x.Lines).SingleOrDefault(x=>x.PurchaseOrderNumber==number.Trim())??throw new InvalidOperationException("Purchase order not found.");
+  return new PurchaseOrderPrintDetails(po.PurchaseOrderNumber,po.OrderDate,po.ExpectedDate,po.SupplierNameSnapshot,po.SupplierCodeSnapshot,po.Notes??"",
+   po.Lines.Select(x=>new PurchaseOrderPrintLine(x.ItemCodeSnapshot,x.ItemNameSnapshot,x.UnitSnapshot,x.OrderedQuantity,x.ReceivedQuantity+x.RejectedQuantity,x.UnitPrice)).ToList());
+ }
+
  public IReadOnlyList<PurchaseRequestRegisterRow> GetPurchaseRequests(string? search=null)
  {
   using var db=_contextFactory();

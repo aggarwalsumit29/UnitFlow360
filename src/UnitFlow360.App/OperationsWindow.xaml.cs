@@ -38,7 +38,7 @@ public partial class OperationsWindow : Window
    PendingPurchaseText.Text=d.PendingPurchaseOrders.ToString(CultureInfo.CurrentCulture);
    RecentDispatchText.Text=d.RecentDispatches.ToString(CultureInfo.CurrentCulture);
    RequestsGrid.ItemsSource=_purchases.GetPurchaseRequests();
-   DispatchGrid.ItemsSource=_dispatch.GetRegister();
+   LoadDispatchRegister();
    PurchaseOrdersGrid.ItemsSource=_purchases.GetPurchaseOrders();
    PackingGrid.ItemsSource=_fulfilment.GetPackingRegister();
    ReturnsGrid.ItemsSource=_fulfilment.GetReturnRegister();
@@ -46,7 +46,29 @@ public partial class OperationsWindow : Window
   } catch(Exception ex) { MessageBox.Show(ex.Message,"Unable to refresh operations",MessageBoxButton.OK,MessageBoxImage.Warning); }
  }
  private void Refresh_Click(object sender,RoutedEventArgs e)=>RefreshAll();
+ private void LoadDispatchRegister()
+ {
+  if(DispatchGrid is null)return;
+  var status=(DispatchStatusFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString()??"All";
+  DispatchGrid.ItemsSource=_dispatch.GetRegister(DispatchSearchBox?.Text,DispatchFromDate?.SelectedDate,DispatchToDate?.SelectedDate,DispatchPartyFilter?.Text,DispatchTransporterFilter?.Text,status);
+ }
+ private void DispatchTextFilter_Changed(object sender,TextChangedEventArgs e)=>LoadDispatchRegister();
+ private void DispatchStatusFilter_Changed(object sender,SelectionChangedEventArgs e)=>LoadDispatchRegister();
+ private void DispatchDateFilter_Changed(object sender,SelectionChangedEventArgs e)=>LoadDispatchRegister();
 
+
+
+ private void DispatchHistory_Click(object sender,RoutedEventArgs e)
+ {
+  var order=Prompt("Order Dispatch History","Enter the sales order number.");
+  if(order is null)return;
+  try {
+   var rows=_dispatch.GetOrderDispatchHistory(order.Trim());
+   if(rows.Count==0){MessageBox.Show("No dispatches have been posted for this order.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+   var text=string.Join(Environment.NewLine,rows.Select(x=>$"{x.DispatchDate:dd-MMM-yyyy} | {x.DispatchNumber} | {x.ItemCode} | Sent {x.Quantity:0.###} | Remaining after dispatch {x.RemainingQuantity:0.###}"));
+   MessageBox.Show(text,"Dispatch history - "+order,MessageBoxButton.OK,MessageBoxImage.Information);
+  }catch(Exception ex){ShowError(ex);}
+ }
 
  private void CreateDispatch_Click(object sender,RoutedEventArgs e)
  {
@@ -74,6 +96,23 @@ public partial class OperationsWindow : Window
 
 
 
+
+
+ private void PrintPurchaseOrder_Click(object sender,RoutedEventArgs e)
+ {
+  if(PurchaseOrdersGrid.SelectedItem is not PurchaseOrderRegisterRow selected){MessageBox.Show("Select a purchase order first.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+  try {
+   var p=_purchases.GetPurchaseOrderPrintDetails(selected.Number);
+   var doc=new FlowDocument {PagePadding=new Thickness(40),ColumnWidth=1000};
+   doc.Blocks.Add(new Paragraph(new Run("UNITFLOW360 - PURCHASE ORDER")){FontSize=20,FontWeight=FontWeights.Bold,TextAlignment=TextAlignment.Center});
+   doc.Blocks.Add(new Paragraph(new Run($"Purchase Order: {p.Number}     Date: {p.Date:dd-MMM-yyyy}")));
+   doc.Blocks.Add(new Paragraph(new Run($"Supplier: {p.Supplier} ({p.SupplierCode})     Expected: {p.ExpectedDate:dd-MMM-yyyy}")));
+   var table=CreatePrintTable(new[]{"Item Code","Description","Unit","Ordered Qty","Received Qty","Unit Price"});
+   foreach(var line in p.Lines)AddPrintRow(table,new[]{line.ItemCode,line.ItemName,line.Unit,line.Quantity.ToString("0.###"),line.Received.ToString("0.###"),line.UnitPrice.ToString("0.00")});
+   doc.Blocks.Add(table);doc.Blocks.Add(new Paragraph(new Run("Notes: "+p.Notes)));
+   PrintFlowDocument(doc,"Purchase Order "+p.Number);
+  }catch(Exception ex){ShowError(ex);}
+ }
 
  private void PrintDispatch_Click(object sender,RoutedEventArgs e)
  {
@@ -141,7 +180,8 @@ public partial class OperationsWindow : Window
  }
  private void ExportOperationsDispatch_Click(object sender,RoutedEventArgs e)
  {
-  var rows=_dispatch.GetRegister();
+  var status=(DispatchStatusFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString()??"All";
+  var rows=_dispatch.GetRegister(DispatchSearchBox?.Text,DispatchFromDate?.SelectedDate,DispatchToDate?.SelectedDate,DispatchPartyFilter?.Text,DispatchTransporterFilter?.Text,status);
   SaveCsv(CsvExportService.ToCsv(new[]{"Dispatch No","Date","Party Code","Party","Transporter","Vehicle","LR","Lines","Qty","Status"},rows.Select(x=>new[]{x.DispatchNumber,x.DispatchDate.ToString("yyyy-MM-dd"),x.PartyCode,x.PartyName,x.Transporter,x.VehicleNumber,x.LrNumber,x.LineCount.ToString(),x.TotalQuantity.ToString("0.###"),x.Status})),"UnitFlow360-Dispatch");
  }
  private void ExportPacking_Click(object sender,RoutedEventArgs e)

@@ -217,11 +217,18 @@ public sealed class DispatchService
             .Select(x => new { x.DispatchDocument!.DispatchNumber, x.DispatchDocument.DispatchDate,
                 x.ItemCodeSnapshot, x.ItemNameSnapshot, x.Quantity, x.SalesOrderLineId })
             .ToList();
-        var shipped = rows.GroupBy(x => x.SalesOrderLineId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         var ordered = order.Lines.ToDictionary(x => x.Id, x => x.Quantity);
-        return rows.Select(x => new DispatchOrderHistoryRow(x.DispatchNumber, x.DispatchDate,
-            x.ItemCodeSnapshot, x.ItemNameSnapshot, x.Quantity, ordered[x.SalesOrderLineId],
-            Math.Max(0m, ordered[x.SalesOrderLineId] - shipped[x.SalesOrderLineId]))).ToList();
+        var running = new Dictionary<int, decimal>();
+        var history = new List<DispatchOrderHistoryRow>();
+        foreach (var row in rows)
+        {
+            var cumulative = running.GetValueOrDefault(row.SalesOrderLineId) + row.Quantity;
+            running[row.SalesOrderLineId] = cumulative;
+            history.Add(new DispatchOrderHistoryRow(row.DispatchNumber, row.DispatchDate,
+                row.ItemCodeSnapshot, row.ItemNameSnapshot, row.Quantity, ordered[row.SalesOrderLineId],
+                Math.Max(0m, ordered[row.SalesOrderLineId] - cumulative)));
+        }
+        return history;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
