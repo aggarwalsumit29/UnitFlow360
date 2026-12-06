@@ -56,6 +56,12 @@
 - [ ] Supplier returns and replacement tracking.
 - [x] Purchase history, pending quantities, and purchase order CSV export.
 - [x] Goods receipt register and CSV export.
+- [x] Procurement dashboard: open and overdue purchase orders, pending quantity/value, current-month order value and accepted/rejected receipts.
+- [x] Supplier purchase summary with order count, quantities, ordered value, last order date, search and date-range filters.
+- [x] Item-wise purchase history with ordered/accepted/rejected/pending quantities, average cost and last cost.
+- [x] Overdue purchase order report with pending lines, quantity, value and days overdue.
+- [x] Calendar-year monthly purchase and receipt summary with all 12 months represented.
+- [x] CSV exports for supplier, item, overdue and monthly procurement reports.
 
 **Acceptance:** partial receipts update outstanding purchase quantities correctly.
 
