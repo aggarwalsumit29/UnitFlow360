@@ -4,6 +4,8 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
+public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
+public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 
 public sealed class SalesOrderService
@@ -80,7 +82,7 @@ public sealed class SalesOrderService
             throw new InvalidOperationException("Order number is required.");
 
         using var db = DatabaseBootstrapper.CreateDbContext();
-        var order = db.SalesOrders.SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+        var order = db.SalesOrders.Include(x => x.Lines).SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Order not found.");
 
         if (order.Status != "Draft")
@@ -89,6 +91,9 @@ public sealed class SalesOrderService
         if (!order.Lines.Any())
             throw new InvalidOperationException("An order must contain at least one item.");
 
+        if (order.RequiredByDate.HasValue && order.RequiredByDate.Value.Date < order.OrderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
+        ValidateAvailableStock(db, order);
         order.Status = "Confirmed";
         order.ConfirmedAtUtc = DateTime.UtcNow;
         order.UpdatedAtUtc = DateTime.UtcNow;
@@ -139,6 +144,124 @@ public sealed class SalesOrderService
         return new SalesOrderSummaryRow(order.Id, order.OrderNumber, order.OrderDate, order.RequiredByDate,
             order.PartyCodeSnapshot, order.PartyNameSnapshot, order.Status, lines.Count, lines.Sum(x => x.Quantity),
             decimal.Round(gross, 2), decimal.Round(discount, 2), decimal.Round(gross - discount, 2), overdue, daysToDue);
+    }
+
+
+    public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        return db.Parties.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name)
+            .Select(x => new SalesOrderPartyOption(x.Id, x.Code, x.Name, x.DefaultDiscountPercent)).ToList();
+    }
+
+    public IReadOnlyList<SalesOrderItemOption> GetActiveItems()
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        return db.Items.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code)
+            .Select(x => new SalesOrderItemOption(x.Id, x.Code, x.Name, x.UnitOfMeasure)).ToList();
+    }
+
+    public SalesOrder? GetOrder(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) return null;
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        return db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim());
+    }
+
+    public void UpdateDraft(string orderNumber, int partyId, DateTime orderDate,
+        DateTime? requiredByDate, string? notes, IEnumerable<SalesOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var transaction = db.Database.BeginTransaction();
+        var order = db.SalesOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+            ?? throw new InvalidOperationException("Order not found.");
+        if (order.Status != "Draft") throw new InvalidOperationException("Only draft orders can be edited.");
+        var party = db.Parties.SingleOrDefault(x => x.Id == partyId && x.IsActive)
+            ?? throw new InvalidOperationException("Select an active customer.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
+        var requested = ValidateLines(db, lines);
+        foreach (var oldLine in order.Lines.ToList()) db.SalesOrderLines.Remove(oldLine);
+        order.Lines.Clear();
+        foreach (var line in requested) order.Lines.Add(line);
+        order.PartyId = party.Id;
+        order.PartyCodeSnapshot = party.Code;
+        order.PartyNameSnapshot = party.Name;
+        order.OrderDate = orderDate.Date;
+        order.RequiredByDate = requiredByDate?.Date;
+        order.Notes = Clean(notes);
+        order.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
+    public void Cancel(string orderNumber, string? reason = null)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Order number is required.");
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var order = db.SalesOrders.SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+            ?? throw new InvalidOperationException("Order not found.");
+        if (order.Status == "Cancelled") throw new InvalidOperationException("This order is already cancelled.");
+        if (order.Status is not ("Draft" or "Confirmed"))
+            throw new InvalidOperationException("This order cannot be cancelled in its current status.");
+        order.Status = "Cancelled";
+        var cleanReason = Clean(reason);
+        if (cleanReason is not null)
+            order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? "Cancellation: " + cleanReason
+                : order.Notes + Environment.NewLine + "Cancellation: " + cleanReason;
+        order.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+    }
+
+    private static List<SalesOrderLine> ValidateLines(UnitFlow360DbContext db, IEnumerable<SalesOrderLine> lines)
+    {
+        var requested = lines.ToList();
+        if (requested.Count == 0) throw new InvalidOperationException("Add at least one item to the order.");
+        if (requested.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
+            throw new InvalidOperationException("Each quantity must be greater than zero and have no more than 3 decimal places.");
+        if (requested.Any(x => x.UnitPrice < 0 || decimal.Round(x.UnitPrice, 2) != x.UnitPrice))
+            throw new InvalidOperationException("Unit price must be zero or greater and have no more than 2 decimal places.");
+        if (requested.Any(x => x.DiscountPercent is < 0 or > 100 || decimal.Round(x.DiscountPercent, 2) != x.DiscountPercent))
+            throw new InvalidOperationException("Discount must be between 0 and 100 percent, with no more than 2 decimal places.");
+        if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("An item can appear only once in an order. Combine its quantity into one line.");
+        var itemIds = requested.Select(x => x.ItemId).Distinct().ToList();
+        var items = db.Items.Where(x => itemIds.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != itemIds.Count) throw new InvalidOperationException("An order line refers to an inactive or missing item.");
+        return requested.Select(x =>
+        {
+            var item = items[x.ItemId];
+            return new SalesOrderLine
+            {
+                ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = x.Quantity,
+                UnitPrice = x.UnitPrice, DiscountPercent = x.DiscountPercent
+            };
+        }).ToList();
+    }
+
+    private static void ValidateAvailableStock(UnitFlow360DbContext db, SalesOrder order)
+    {
+        var quantities = order.Lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var ids = quantities.Keys.ToList();
+        var movements = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var onHand = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
+                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+        var reserved = db.SalesOrderLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && x.SalesOrder!.Status == "Confirmed")
+            .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionary(x => x.ItemId, x => x.Quantity);
+        foreach (var (itemId, quantity) in quantities)
+        {
+            var available = onHand.GetValueOrDefault(itemId) - reserved.GetValueOrDefault(itemId);
+            if (quantity > available)
+                throw new InvalidOperationException($"Insufficient available stock for item ID {itemId}. Available: {available:0.###}; order quantity: {quantity:0.###}.");
+        }
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

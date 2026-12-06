@@ -200,35 +200,43 @@
                 </Grid>
             </TabItem>
 
+
             <TabItem Header="Sales Orders" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                        <StackPanel><TextBlock Text="Sales Order Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Search orders, review value and quantities, and identify confirmed orders past their required date." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="Refresh" Click="RefreshSalesOrders_Click" Padding="14,8" Margin="0,0,8,0"/><Button Content="Export CSV" Click="ExportSalesOrders_Click" Padding="14,8" Background="#176B87" Foreground="White" BorderThickness="0"/></StackPanel>
+                        <StackPanel><TextBlock Text="Sales Order Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Create, review, confirm and cancel customer orders. Confirmed orders reserve available inventory." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="＋ New Order" Click="NewSalesOrder_Click" Padding="14,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
+                            <Button Content="Edit Draft" Click="EditSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Confirm" Click="ConfirmSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Cancel Order" Click="CancelSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Refresh" Click="RefreshSalesOrders_Click" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Export CSV" Click="ExportSalesOrders_Click" Padding="12,8"/>
+                        </StackPanel>
                     </DockPanel>
                     <WrapPanel Grid.Row="1" Margin="0,0,0,10">
-                        <TextBox x:Name="SalesOrderSearchBox" Width="260" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search order number, party code or party name" TextChanged="SalesOrderSearch_TextChanged" Margin="0,0,8,6"/>
-                        <ComboBox x:Name="SalesOrderStatusFilter" Width="150" Height="34" SelectedIndex="0" SelectionChanged="SalesOrderStatus_SelectionChanged" Margin="0,0,8,6"><ComboBoxItem Content="All"/><ComboBoxItem Content="Draft"/><ComboBoxItem Content="Confirmed"/><ComboBoxItem Content="Cancelled"/></ComboBox>
-                        <DatePicker x:Name="SalesOrderFromDate" Width="145" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
-                        <DatePicker x:Name="SalesOrderToDate" Width="145" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
+                        <TextBox x:Name="SalesOrderSearchBox" Width="240" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search order number, party code or party name" TextChanged="SalesOrderSearch_TextChanged" Margin="0,0,8,6"/>
+                        <ComboBox x:Name="SalesOrderStatusFilter" Width="130" Height="34" SelectedIndex="0" SelectionChanged="SalesOrderStatus_SelectionChanged" Margin="0,0,8,6"><ComboBoxItem Content="All"/><ComboBoxItem Content="Draft"/><ComboBoxItem Content="Confirmed"/><ComboBoxItem Content="Cancelled"/></ComboBox>
+                        <DatePicker x:Name="SalesOrderFromDate" Width="140" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
+                        <DatePicker x:Name="SalesOrderToDate" Width="140" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
                         <Button Content="Clear Dates" Click="ClearSalesOrderDates_Click" Padding="12,6" Margin="0,0,8,6"/>
                     </WrapPanel>
-                    <DataGrid x:Name="SalesOrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                    <DataGrid x:Name="SalesOrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36" SelectionChanged="SalesOrdersGrid_SelectionChanged">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="150"/>
-                            <DataGridTextColumn Header="Order Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
-                            <DataGridTextColumn Header="Required By" Binding="{Binding RequiredByDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
-                            <DataGridTextColumn Header="Party Code" Binding="{Binding PartyCode}" Width="100"/>
+                            <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="145"/>
+                            <DataGridTextColumn Header="Order Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                            <DataGridTextColumn Header="Required By" Binding="{Binding RequiredByDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                            <DataGridTextColumn Header="Party Code" Binding="{Binding PartyCode}" Width="90"/>
                             <DataGridTextColumn Header="Party Name" Binding="{Binding PartyName}" Width="*"/>
-                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95"/>
-                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="65"/>
-                            <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="95"/>
-                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossAmount, StringFormat=N2}" Width="105"/>
-                            <DataGridTextColumn Header="Discount" Binding="{Binding DiscountAmount, StringFormat=N2}" Width="105"/>
-                            <DataGridTextColumn Header="Net Amount" Binding="{Binding NetAmount, StringFormat=N2}" Width="115"/>
-                            <DataGridTextColumn Header="Overdue" Binding="{Binding IsOverdue}" Width="75"/>
-                            <DataGridTextColumn Header="Days to Due" Binding="{Binding DaysToDue}" Width="90"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="55"/>
+                            <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="85"/>
+                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossAmount, StringFormat=N2}" Width="90"/>
+                            <DataGridTextColumn Header="Discount" Binding="{Binding DiscountAmount, StringFormat=N2}" Width="90"/>
+                            <DataGridTextColumn Header="Net Amount" Binding="{Binding NetAmount, StringFormat=N2}" Width="100"/>
+                            <DataGridTextColumn Header="Overdue" Binding="{Binding IsOverdue}" Width="70"/>
+                            <DataGridTextColumn Header="Days to Due" Binding="{Binding DaysToDue}" Width="85"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

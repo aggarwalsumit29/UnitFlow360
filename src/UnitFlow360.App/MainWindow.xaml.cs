@@ -164,6 +164,41 @@ public partial class MainWindow : Window
         SaveCsv(csv, "UnitFlow360-Sales-Orders");
     }
 
+
+    private string? SelectedSalesOrderNumber => (SalesOrdersGrid?.SelectedItem as SalesOrderSummaryRow)?.OrderNumber;
+
+    private void SalesOrdersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) { }
+
+    private void NewSalesOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (new SalesOrderEditorWindow { Owner = this }.ShowDialog() == true) LoadSalesOrders();
+    }
+
+    private void EditSalesOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        var order = _salesOrderService.GetOrder(number);
+        if (order is null) { MessageBox.Show("Order not found.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        if (order.Status != "Draft") { MessageBox.Show("Only draft orders can be edited. Confirmed orders must be cancelled and recreated if a correction is needed.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (new SalesOrderEditorWindow(order) { Owner = this }.ShowDialog() == true) LoadSalesOrders();
+    }
+
+    private void ConfirmSalesOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select a draft order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (MessageBox.Show("Confirm this order? Its quantities will be reserved from available inventory.", "Confirm order", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { _salesOrderService.Confirm(number); LoadSalesOrders(); LoadInventory(); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to confirm order", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void CancelSalesOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (MessageBox.Show("Cancel order " + number + "? Any reservation for this order will be released.", "Cancel order", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { _salesOrderService.Cancel(number); LoadSalesOrders(); LoadInventory(); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to cancel order", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
     private void LoadItems()
     {
         if (ItemsGrid is null) return;

@@ -63,6 +63,10 @@
 - [x] Display line count, total quantity, gross value, discount and net value.
 - [x] Highlight confirmed orders whose required-by date has passed.
 - [x] Export filtered sales order register to UTF-8 CSV.
+- [x] Create and edit draft orders with validated customer, item, quantity, price and discount snapshots.
+- [x] Confirm orders only when available stock covers the requested quantities.
+- [x] Cancel draft or confirmed orders with a recorded reason; cancellation releases stock reservation.
+- [x] Prevent editing non-draft orders and validate required-by dates.
 
 - Date-wise customer orders.
 - Price-list and discount application.
