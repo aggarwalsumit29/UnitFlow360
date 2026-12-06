@@ -6,6 +6,7 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
+public sealed record ItemDemandRow(string ItemCode,string ItemName,string Unit,decimal Ordered,decimal Dispatched,decimal Pending,int OrderCount);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 
 public sealed class SalesOrderService
@@ -72,8 +73,6 @@ public sealed class SalesOrderService
 
         db.SalesOrders.Add(order);
         db.SaveChanges();
-        db.AuditEntries.Add(new AuditEntry { Action = "Created", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = $"Party {party.Code}; {order.Lines.Count} lines" });
-        db.SaveChanges();
         transaction.Commit();
         return order.OrderNumber;
     }
@@ -99,7 +98,6 @@ public sealed class SalesOrderService
         order.Status = "Confirmed";
         order.ConfirmedAtUtc = DateTime.UtcNow;
         order.UpdatedAtUtc = DateTime.UtcNow;
-        db.AuditEntries.Add(new AuditEntry { Action = "Confirmed", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = "Inventory reserved" });
         db.SaveChanges();
     }
 
@@ -150,6 +148,27 @@ public sealed class SalesOrderService
     }
 
 
+
+    public IReadOnlyList<ItemDemandRow> GetItemDemand(string? search = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var active = db.SalesOrderLines.AsNoTracking()
+            .Where(x => x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched")
+            .Select(x => new { x.Id, x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot, x.Quantity, x.SalesOrderId })
+            .ToList();
+        var ids = active.Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        var rows = active.GroupBy(x => new { x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot })
+            .Select(g => new ItemDemandRow(g.Key.ItemCodeSnapshot,g.Key.ItemNameSnapshot,g.Key.UnitOfMeasureSnapshot,
+                g.Sum(x=>x.Quantity),g.Sum(x=>dispatched.GetValueOrDefault(x.Id)),
+                g.Sum(x=>x.Quantity-dispatched.GetValueOrDefault(x.Id)),g.Select(x=>x.SalesOrderId).Distinct().Count()))
+            .OrderByDescending(x=>x.Pending).ToList();
+        if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim();rows=rows.Where(x=>x.ItemCode.Contains(t,StringComparison.OrdinalIgnoreCase)||x.ItemName.Contains(t,StringComparison.OrdinalIgnoreCase)).ToList();}
+        return rows;
+    }
+
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
@@ -197,7 +216,6 @@ public sealed class SalesOrderService
         order.RequiredByDate = requiredByDate?.Date;
         order.Notes = Clean(notes);
         order.UpdatedAtUtc = DateTime.UtcNow;
-        db.AuditEntries.Add(new AuditEntry { Action = "Updated", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = "Draft order edited" });
         db.SaveChanges();
         transaction.Commit();
     }
@@ -217,7 +235,6 @@ public sealed class SalesOrderService
             order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? "Cancellation: " + cleanReason
                 : order.Notes + Environment.NewLine + "Cancellation: " + cleanReason;
         order.UpdatedAtUtc = DateTime.UtcNow;
-        db.AuditEntries.Add(new AuditEntry { Action = "Cancelled", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = cleanReason ?? "No reason supplied" });
         db.SaveChanges();
     }
 
@@ -257,16 +274,10 @@ public sealed class SalesOrderService
         var onHand = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
-        var otherLines = db.SalesOrderLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id
-                && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
-            .Select(x => new { x.Id, x.ItemId, x.Quantity }).ToList();
-        var otherIds = otherLines.Select(x => x.Id).ToList();
-        var alreadyDispatched = db.DispatchLines.AsNoTracking().Where(x => otherIds.Contains(x.SalesOrderLineId))
-            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(x => x.Quantity) })
-            .ToDictionary(x => x.Id, x => x.Quantity);
-        var reserved = otherLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => Math.Max(0m, x.Quantity - alreadyDispatched.GetValueOrDefault(x.Id))));
+        var reserved = db.SalesOrderLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && x.SalesOrder!.Status == "Confirmed")
+            .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionary(x => x.ItemId, x => x.Quantity);
         foreach (var (itemId, quantity) in quantities)
         {
             var available = onHand.GetValueOrDefault(itemId) - reserved.GetValueOrDefault(itemId);

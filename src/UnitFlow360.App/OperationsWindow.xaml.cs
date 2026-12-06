@@ -16,6 +16,7 @@ public partial class OperationsWindow : Window
  private readonly PurchaseWorkflowService _purchases=new();
  private readonly FulfilmentWorkflowService _fulfilment=new();
  private readonly AuditService _audit=new();
+ private readonly SalesOrderService _salesOrders=new();
  private readonly DispatchService _dispatch=new();
  private readonly ConsolidatedDispatchService _consolidatedDispatch=new();
  private readonly DatabaseMaintenanceService _maintenance=new();
@@ -38,6 +39,7 @@ public partial class OperationsWindow : Window
    PendingPurchaseText.Text=d.PendingPurchaseOrders.ToString(CultureInfo.CurrentCulture);
    RecentDispatchText.Text=d.RecentDispatches.ToString(CultureInfo.CurrentCulture);
    RequestsGrid.ItemsSource=_purchases.GetPurchaseRequests();
+   LoadItemDemand();
    LoadDispatchRegister();
    PurchaseOrdersGrid.ItemsSource=_purchases.GetPurchaseOrders();
    PackingGrid.ItemsSource=_fulfilment.GetPackingRegister();
@@ -45,6 +47,19 @@ public partial class OperationsWindow : Window
    AuditGrid.ItemsSource=_audit.GetRegister();
   } catch(Exception ex) { MessageBox.Show(ex.Message,"Unable to refresh operations",MessageBoxButton.OK,MessageBoxImage.Warning); }
  }
+
+ private void LoadItemDemand()
+ {
+  if(ItemDemandGrid is null)return;
+  ItemDemandGrid.ItemsSource=_salesOrders.GetItemDemand(ItemDemandSearchBox?.Text);
+ }
+ private void ItemDemandSearch_Changed(object sender,TextChangedEventArgs e)=>LoadItemDemand();
+ private void ExportItemDemand_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_salesOrders.GetItemDemand(ItemDemandSearchBox?.Text);
+  SaveCsv(CsvExportService.ToCsv(new[]{"Item Code","Item Name","Unit","Ordered Qty","Dispatched Qty","Pending Qty","Orders"},rows.Select(x=>new[]{x.ItemCode,x.ItemName,x.Unit,x.Ordered.ToString("0.###"),x.Dispatched.ToString("0.###"),x.Pending.ToString("0.###"),x.OrderCount.ToString()})),"UnitFlow360-Item-Demand");
+ }
+
  private void Refresh_Click(object sender,RoutedEventArgs e)=>RefreshAll();
  private void LoadDispatchRegister()
  {
