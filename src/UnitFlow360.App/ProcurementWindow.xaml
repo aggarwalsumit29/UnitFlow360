@@ -1,0 +1,68 @@
+<Window x:Class="UnitFlow360.App.ProcurementWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360 - Procurement" Height="780" Width="1250" MinHeight="620" MinWidth="1000"
+        WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel><TextBlock Text="Procurement Management" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Purchase orders, outstanding quantities and goods receipt register." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="＋ New Purchase Order" Click="NewPurchaseOrder_Click" Padding="16,9" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                <Button Content="Confirm Order" Click="ConfirmPurchaseOrder_Click" Padding="14,9" Margin="0,0,8,0"/>
+                <Button Content="Receive Goods" Click="ReceiveGoods_Click" Padding="14,9" Margin="0,0,8,0"/>
+                <Button Content="Refresh" Click="Refresh_Click" Padding="14,9"/>
+            </StackPanel>
+        </DockPanel>
+        <TabControl Grid.Row="1" Background="Transparent">
+            <TabItem Header="Purchase Orders" Padding="16,7">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBox x:Name="SearchBox" Width="340" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search PO number, supplier or supplier reference" TextChanged="Search_TextChanged"/>
+                        <ComboBox x:Name="StatusBox" Width="190" Height="34" Margin="10,0,0,0" SelectionChanged="Status_SelectionChanged">
+                            <ComboBoxItem Content="All" IsSelected="True"/><ComboBoxItem Content="Draft"/><ComboBoxItem Content="Ordered"/><ComboBoxItem Content="PartiallyReceived"/><ComboBoxItem Content="Received"/><ComboBoxItem Content="Cancelled"/>
+                        </ComboBox>
+                        <Button Content="Export CSV" Click="ExportPurchaseOrders_Click" Padding="14,7" Margin="10,0,0,0"/>
+                    </DockPanel>
+                    <DataGrid x:Name="PurchaseOrdersGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="PO Number" Binding="{Binding OrderNumber}" Width="140"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                            <DataGridTextColumn Header="Expected" Binding="{Binding ExpectedDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                            <DataGridTextColumn Header="Supplier Code" Binding="{Binding SupplierCode}" Width="120"/>
+                            <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="130"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="65"/>
+                            <DataGridTextColumn Header="Order Value" Binding="{Binding OrderedLinesValue, StringFormat=N2}" Width="120"/>
+                            <DataGridTextColumn Header="Ordered Qty" Binding="{Binding OrderedQuantity, StringFormat=N3}" Width="110"/>
+                            <DataGridTextColumn Header="Accepted Qty" Binding="{Binding AcceptedQuantity, StringFormat=N3}" Width="110"/>
+                            <DataGridTextColumn Header="Pending Qty" Binding="{Binding PendingQuantity, StringFormat=N3}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Goods Receipts" Padding="16,7">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBox x:Name="ReceiptSearchBox" Width="340" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search receipt, PO, supplier or challan" TextChanged="ReceiptSearch_TextChanged"/>
+                        <Button Content="Export CSV" Click="ExportReceipts_Click" Padding="14,7" Margin="10,0,0,0"/>
+                    </DockPanel>
+                    <DataGrid x:Name="GoodsReceiptsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="GRN Number" Binding="{Binding ReceiptNumber}" Width="150"/>
+                            <DataGridTextColumn Header="Receipt Date" Binding="{Binding ReceiptDate, StringFormat=dd-MMM-yyyy}" Width="120"/>
+                            <DataGridTextColumn Header="Purchase Order" Binding="{Binding PurchaseOrderNumber}" Width="140"/>
+                            <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*"/>
+                            <DataGridTextColumn Header="Challan No." Binding="{Binding ChallanNumber}" Width="140"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="70"/>
+                            <DataGridTextColumn Header="Accepted Qty" Binding="{Binding AcceptedQuantity, StringFormat=N3}" Width="120"/>
+                            <DataGridTextColumn Header="Rejected Qty" Binding="{Binding RejectedQuantity, StringFormat=N3}" Width="120"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
