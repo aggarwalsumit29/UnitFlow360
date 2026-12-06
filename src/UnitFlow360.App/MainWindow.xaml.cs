@@ -71,11 +71,13 @@ public partial class MainWindow : Window
     {
         var rows = _inventoryService.GetBalances(InventorySearchBox?.Text);
         var csv = CsvExportService.ToCsv(
-            new[] { "Item Code", "Item Name", "Category", "Unit", "On Hand", "Reorder Level", "Target Stock", "Status" },
+            new[] { "Item Code", "Item Name", "Category", "Unit", "On Hand", "Reserved", "Available", "Reorder Level", "Target Stock", "Status" },
             rows.Select(x => new[]
             {
                 x.ItemCode, x.ItemName, x.CategoryName, x.UnitOfMeasure,
                 x.OnHand.ToString("0.###", CultureInfo.InvariantCulture),
+                x.Reserved.ToString("0.###", CultureInfo.InvariantCulture),
+                x.Available.ToString("0.###", CultureInfo.InvariantCulture),
                 x.ReorderLevel.ToString("0.###", CultureInfo.InvariantCulture),
                 x.TargetStockLevel.ToString("0.###", CultureInfo.InvariantCulture), x.Status
             }));

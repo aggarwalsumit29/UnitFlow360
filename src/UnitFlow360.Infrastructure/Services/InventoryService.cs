@@ -5,8 +5,8 @@ using UnitFlow360.Infrastructure.Data;
 namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record InventoryBalanceRow(int ItemId, string ItemCode, string ItemName,
-    string CategoryName, string UnitOfMeasure, decimal OnHand, decimal ReorderLevel,
-    decimal TargetStockLevel, string Status);
+    string CategoryName, string UnitOfMeasure, decimal OnHand, decimal Reserved,
+    decimal Available, decimal ReorderLevel, decimal TargetStockLevel, string Status);
 public sealed record InventoryItemOption(int Id, string DisplayName);
 public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate,
     string MovementType, string Reference, int LineCount, string Notes);
@@ -38,13 +38,21 @@ public sealed class InventoryService
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+        // Confirmed customer orders reserve stock until dispatch/fulfilment is implemented.
+        var reservations = db.SalesOrderLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrder!.Status == "Confirmed")
+            .Select(x => new { x.ItemId, x.Quantity }).ToList()
+            .GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         var rows = items.Select(x =>
         {
             var onHand = balances.GetValueOrDefault(x.Id);
-            var state = x.ReorderLevel > 0 && onHand <= x.ReorderLevel ? "Reorder"
-                : onHand <= 0 ? "Out of stock" : "In stock";
+            var reserved = reservations.GetValueOrDefault(x.Id);
+            var available = onHand - reserved;
+            var state = onHand <= 0 ? "Out of stock"
+                : x.ReorderLevel > 0 && available <= x.ReorderLevel ? "Reorder"
+                : "In stock";
             return new InventoryBalanceRow(x.Id, x.Code, x.Name, x.Category?.Name ?? "",
-                x.UnitOfMeasure, onHand, x.ReorderLevel, x.TargetStockLevel, state);
+                x.UnitOfMeasure, onHand, reserved, available, x.ReorderLevel, x.TargetStockLevel, state);
         });
         return statusFilter switch
         {

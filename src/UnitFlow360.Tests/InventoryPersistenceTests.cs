@@ -26,6 +26,38 @@ public sealed class InventoryPersistenceTests
     }
 
     [Fact]
+    public async Task Confirmed_customer_orders_reduce_available_stock_but_not_physical_on_hand()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        await using (var db = new UnitFlow360DbContext(options))
+        {
+            var party = new Party { Code = "C001", Name = "Test Customer" };
+            db.Parties.Add(party);
+            await db.SaveChangesAsync();
+            db.SalesOrders.Add(new SalesOrder
+            {
+                OrderNumber = "SO-2026-000001", PartyId = party.Id,
+                PartyCodeSnapshot = party.Code, PartyNameSnapshot = party.Name,
+                OrderDate = new DateTime(2026, 12, 6), Status = "Confirmed",
+                Lines = { new SalesOrderLine
+                {
+                    ItemId = itemId, ItemCodeSnapshot = "RM001", ItemNameSnapshot = "Steel Rod",
+                    UnitOfMeasureSnapshot = "Kg", Quantity = 6m, UnitPrice = 10m, DiscountPercent = 0m
+                }}
+            });
+            await db.SaveChangesAsync();
+        }
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+        service.PostMovement("Opening", new DateTime(2026, 12, 6), new[] { (itemId, 10m) });
+        var row = Assert.Single(service.GetBalances());
+        Assert.Equal(10m, row.OnHand);
+        Assert.Equal(6m, row.Reserved);
+        Assert.Equal(4m, row.Available);
+    }
+
+    [Fact]
     public async Task Stock_movements_persist_with_item_snapshots_and_ledger_lines()
     {
         var (connection, options, itemId) = await CreateDatabase();

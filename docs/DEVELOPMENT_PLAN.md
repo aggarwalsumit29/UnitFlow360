@@ -40,8 +40,8 @@
 - [x] Item-wise transaction ledger with chronological stock-in, stock-out, and running balance.
 - [x] Export inventory balances and item-wise stock ledgers to UTF-8 CSV.
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
-- [ ] On-hand, reserved, and available quantities (reservation integration remains pending).
-- Reorder and low-stock indicators.
+- [x] On-hand, reserved, and available quantities (confirmed customer orders reserve stock; dispatch release remains pending).
+- [x] Reorder and low-stock indicators.
 
 **Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
 

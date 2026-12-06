@@ -80,7 +80,7 @@
     <Grid Margin="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
-            <StackPanel><TextBlock Text="Inventory Overview" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="View current on-hand quantities and record opening stock, receipts, issues and adjustments." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+            <StackPanel><TextBlock Text="Inventory Overview" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Compare physical stock with quantities reserved for confirmed customer orders and see what remains available." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
             <Button DockPanel.Dock="Right" Content="＋ Record Stock Movement" Click="NewStockMovement_Click" Padding="18,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
         </DockPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,10">
@@ -94,8 +94,12 @@
                 <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" Width="2*"/>
                 <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="150"/>
                 <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" Width="80"/>
-                <DataGridTextColumn Header="On Hand" Binding="{Binding OnHand, StringFormat=N3}" Width="110"/>
-                <DataGridTextColumn Header="Stock Status" Binding="{Binding Status}" Width="130"/>
+                <DataGridTextColumn Header="On Hand" Binding="{Binding OnHand, StringFormat=N3}" Width="100"/>
+                <DataGridTextColumn Header="Reserved" Binding="{Binding Reserved, StringFormat=N3}" Width="100"/>
+                <DataGridTextColumn Header="Available" Binding="{Binding Available, StringFormat=N3}" Width="100"/>
+                <DataGridTextColumn Header="Reorder At" Binding="{Binding ReorderLevel, StringFormat=N3}" Width="100"/>
+                <DataGridTextColumn Header="Target" Binding="{Binding TargetStockLevel, StringFormat=N3}" Width="100"/>
+                <DataGridTextColumn Header="Stock Status" Binding="{Binding Status}" Width="120"/>
             </DataGrid.Columns>
         </DataGrid>
         <TextBlock Grid.Row="3" Text="Recent Stock Documents" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,16,0,8"/>
