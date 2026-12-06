@@ -14,30 +14,23 @@ public sealed class ItemMasterService
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
         var query = db.Items.AsNoTracking().Include(x => x.Category).AsQueryable();
-
         if (status == "Active items") query = query.Where(x => x.IsActive);
         else if (status == "Inactive items") query = query.Where(x => !x.IsActive);
-
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
             query = query.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term));
         }
-
-        return query.OrderBy(x => x.Code)
-            .Select(x => new ItemListRow(x.Id, x.Code, x.Name, x.Category!.Name,
-                x.UnitOfMeasure, x.IsActive ? "Active" : "Inactive", x.Description))
-            .ToList();
+        return query.OrderBy(x => x.Code).Select(x => new ItemListRow(x.Id, x.Code, x.Name,
+            x.Category!.Name, x.UnitOfMeasure, x.IsActive ? "Active" : "Inactive", x.Description)).ToList();
     }
 
     public IReadOnlyList<CategoryListRow> GetCategories()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
-        return db.ItemCategories.AsNoTracking()
-            .OrderBy(x => x.Name)
+        return db.ItemCategories.AsNoTracking().OrderBy(x => x.Name)
             .Select(x => new CategoryListRow(x.Id, x.Name, x.Description,
-                x.IsActive ? "Active" : "Inactive", x.Items.Count))
-            .ToList();
+                x.IsActive ? "Active" : "Inactive", x.Items.Count)).ToList();
     }
 
     public IReadOnlyList<CategoryOption> GetActiveCategories()
@@ -53,24 +46,27 @@ public sealed class ItemMasterService
         return db.Items.AsNoTracking().SingleOrDefault(x => x.Id == id);
     }
 
-    public void SaveItem(int? id, string code, string name, int categoryId, string unit, string? description)
+    public void SaveItem(int? id, string code, string name, int categoryId, string unit,
+        string? description, decimal reorderLevel = 0, decimal targetStockLevel = 0)
     {
         code = code.Trim().ToUpperInvariant();
         name = name.Trim();
         unit = unit.Trim();
         description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-
         if (string.IsNullOrWhiteSpace(code)) throw new InvalidOperationException("Enter an item code.");
         if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Enter an item name.");
         if (code.Length > 50) throw new InvalidOperationException("Item code cannot exceed 50 characters.");
         if (name.Length > 200) throw new InvalidOperationException("Item name cannot exceed 200 characters.");
         if (string.IsNullOrWhiteSpace(unit)) throw new InvalidOperationException("Enter a unit of measure.");
         if (unit.Length > 20) throw new InvalidOperationException("Unit of measure cannot exceed 20 characters.");
+        if (reorderLevel < 0 || targetStockLevel < 0)
+            throw new InvalidOperationException("Stock levels cannot be negative.");
+        if (targetStockLevel > 0 && targetStockLevel < reorderLevel)
+            throw new InvalidOperationException("Target stock level cannot be lower than reorder level.");
 
         using var db = DatabaseBootstrapper.CreateDbContext();
         if (!db.ItemCategories.Any(x => x.Id == categoryId && x.IsActive))
             throw new InvalidOperationException("Select an active category.");
-
         if (db.Items.Any(x => x.Code == code && x.Id != id))
             throw new InvalidOperationException("This item code already exists. Item codes must be unique.");
 
@@ -86,12 +82,13 @@ public sealed class ItemMasterService
             item = new Item { CreatedAtUtc = DateTime.UtcNow };
             db.Items.Add(item);
         }
-
         item.Code = code;
         item.Name = name;
         item.CategoryId = categoryId;
         item.UnitOfMeasure = unit;
         item.Description = description;
+        item.ReorderLevel = reorderLevel;
+        item.TargetStockLevel = targetStockLevel;
         db.SaveChanges();
     }
 
@@ -111,11 +108,9 @@ public sealed class ItemMasterService
         description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Enter a category name.");
         if (name.Length > 100) throw new InvalidOperationException("Category name cannot exceed 100 characters.");
-
         using var db = DatabaseBootstrapper.CreateDbContext();
         if (db.ItemCategories.Any(x => x.Name.ToLower() == name.ToLower() && x.Id != id))
             throw new InvalidOperationException("A category with this name already exists.");
-
         ItemCategory category;
         if (id.HasValue)
         {
@@ -127,7 +122,6 @@ public sealed class ItemMasterService
             category = new ItemCategory { CreatedAtUtc = DateTime.UtcNow };
             db.ItemCategories.Add(category);
         }
-
         category.Name = name;
         category.Description = description;
         category.IsActive = isActive;

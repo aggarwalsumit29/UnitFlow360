@@ -33,6 +33,8 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<string>("Description").HasMaxLength(1000).HasColumnType("TEXT");
             b.Property<bool>("IsActive").HasColumnType("INTEGER");
             b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<decimal>("ReorderLevel").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<decimal>("TargetStockLevel").HasPrecision(18, 3).HasColumnType("TEXT");
             b.Property<string>("UnitOfMeasure").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
             b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("CategoryId"); b.HasIndex("Code").IsUnique(); b.ToTable("Items");

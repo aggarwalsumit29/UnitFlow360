@@ -1,5 +1,5 @@
+using System.Globalization;
 using System.Windows;
-using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
@@ -15,7 +15,6 @@ public partial class ItemEditorWindow : Window
         _itemId = itemId;
         HeadingText.Text = itemId.HasValue ? "Edit Item" : "New Item";
         CategoryBox.ItemsSource = _service.GetActiveCategories();
-
         if (itemId.HasValue)
         {
             var item = _service.GetItem(itemId.Value);
@@ -26,17 +25,15 @@ public partial class ItemEditorWindow : Window
                 DialogResult = false;
                 return;
             }
-
             CodeBox.Text = item.Code;
             NameBox.Text = item.Name;
             CategoryBox.SelectedValue = item.CategoryId;
             UnitBox.Text = item.UnitOfMeasure;
             DescriptionBox.Text = item.Description ?? string.Empty;
+            ReorderLevelBox.Text = item.ReorderLevel.ToString(CultureInfo.CurrentCulture);
+            TargetStockLevelBox.Text = item.TargetStockLevel.ToString(CultureInfo.CurrentCulture);
         }
-        else if (CategoryBox.Items.Count > 0)
-        {
-            CategoryBox.SelectedIndex = 0;
-        }
+        else if (CategoryBox.Items.Count > 0) CategoryBox.SelectedIndex = 0;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -44,20 +41,18 @@ public partial class ItemEditorWindow : Window
         try
         {
             if (CategoryBox.SelectedValue is not int categoryId)
-            {
-                MessageBox.Show("Please create and select an active category first.", "Validation",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
+                throw new InvalidOperationException("Please create and select an active category first.");
+            if (!decimal.TryParse(ReorderLevelBox.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var reorder))
+                throw new InvalidOperationException("Enter a valid reorder level.");
+            if (!decimal.TryParse(TargetStockLevelBox.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var target))
+                throw new InvalidOperationException("Enter a valid target stock level.");
             _service.SaveItem(_itemId, CodeBox.Text, NameBox.Text, categoryId,
-                UnitBox.Text, DescriptionBox.Text);
+                UnitBox.Text, DescriptionBox.Text, reorder, target);
             DialogResult = true;
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Unable to save item",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Unable to save item", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

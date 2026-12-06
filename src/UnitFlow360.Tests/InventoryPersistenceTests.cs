@@ -72,6 +72,30 @@ public sealed class InventoryPersistenceTests
     }
 
     [Fact]
+    public async Task Reorder_and_target_levels_are_saved_and_returned_in_balance_report()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        await using (var db = new UnitFlow360DbContext(options))
+        {
+            var item = await db.Items.SingleAsync(x => x.Id == itemId);
+            item.ReorderLevel = 5m;
+            item.TargetStockLevel = 20m;
+            await db.SaveChangesAsync();
+        }
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+        service.PostMovement("Opening", new DateTime(2026, 12, 6), new[] { (itemId, 4m) });
+        var row = Assert.Single(service.GetBalances());
+        Assert.Equal(4m, row.OnHand);
+        Assert.Equal(5m, row.ReorderLevel);
+        Assert.Equal(20m, row.TargetStockLevel);
+        Assert.Equal("Reorder", row.Status);
+        Assert.Single(service.GetBalances(statusFilter: "Reorder required"));
+        Assert.Empty(service.GetBalances(statusFilter: "In stock"));
+    }
+
+    [Fact]
     public async Task Stock_movement_restricts_deleting_referenced_item()
     {
         var (connection, options, itemId) = await CreateDatabase();
