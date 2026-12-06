@@ -1,0 +1,288 @@
+using System.Globalization;\nusing System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;\nusing Microsoft.Win32;
+using UnitFlow360.Core.Entities;
+using UnitFlow360.Infrastructure.Data;
+using UnitFlow360.Infrastructure.Services;
+
+namespace UnitFlow360.App;
+
+public partial class OperationsWindow : Window
+{
+ private readonly PurchaseWorkflowService _purchases=new();
+ private readonly FulfilmentWorkflowService _fulfilment=new();
+ private readonly AuditService _audit=new();
+ private readonly DispatchService _dispatch=new();
+ private readonly ConsolidatedDispatchService _consolidatedDispatch=new();\n private readonly DatabaseMaintenanceService _maintenance=new();
+
+ public OperationsWindow()
+ {
+  InitializeComponent();
+  RefreshAll();
+ }
+
+ private void RefreshAll()
+ {
+  try {
+   var d=_fulfilment.GetDashboard();
+   OnHandText.Text=d.OnHand.ToString("N3",CultureInfo.CurrentCulture);
+   ReservedText.Text=d.Reserved.ToString("N3",CultureInfo.CurrentCulture);
+   AvailableText.Text=d.Available.ToString("N3",CultureInfo.CurrentCulture);
+   LowStockText.Text=d.LowStockItems.ToString(CultureInfo.CurrentCulture);
+   RequestsGrid.ItemsSource=_purchases.GetPurchaseRequests();
+   DispatchGrid.ItemsSource=_dispatch.GetRegister();
+   PurchaseOrdersGrid.ItemsSource=_purchases.GetPurchaseOrders();
+   PackingGrid.ItemsSource=_fulfilment.GetPackingRegister();
+   ReturnsGrid.ItemsSource=_fulfilment.GetReturnRegister();
+   AuditGrid.ItemsSource=_audit.GetRegister();
+  } catch(Exception ex) { MessageBox.Show(ex.Message,"Unable to refresh operations",MessageBoxButton.OK,MessageBoxImage.Warning); }
+ }
+ private void Refresh_Click(object sender,RoutedEventArgs e)=>RefreshAll();
+
+
+ private void CreateDispatch_Click(object sender,RoutedEventArgs e)
+ {
+  var orders=Prompt("Create Dispatch","Enter one or more confirmed sales order numbers separated by commas.");
+  if(orders is null)return;
+  try {
+   var orderNumbers=orders.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+   if(orderNumbers.Length==0)throw new InvalidOperationException("Enter at least one sales order number.");
+   var available=orderNumbers.SelectMany(n=>_dispatch.GetOrderLines(n)).ToList();
+   var guide=string.Join(Environment.NewLine,available.Select(x=>$"Order line ID {x.SalesOrderLineId}: {x.ItemCode} - {x.ItemName}; pending {x.Pending:0.###}"));
+   var value=Prompt("Dispatch Quantities","Enter ORDER LINE ID | DISPATCH QTY\nExample: 14 | 5\nAvailable lines:\n"+guide);
+   if(value is null)return;
+   var input=ParseRows(value,2).Select(p=>new ConsolidatedDispatchLineRequest(Int(p[0]),Decimal(p[1]))).ToList();
+   var transporter=Prompt("Dispatch Details","Enter transporter name (optional).");
+   if(transporter is null)return;
+   var vehicle=Prompt("Dispatch Details","Enter vehicle number (optional).");
+   if(vehicle is null)return;
+   var lr=Prompt("Dispatch Details","Enter LR / Bilty number (optional).");
+   if(lr is null)return;
+   var number=_consolidatedDispatch.Create(DateTime.Today,input,transporter,vehicle,lr);
+   MessageBox.Show("Dispatch posted: "+number+"\nStock and order balances have been updated.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+\n
+
+ private void ExportRequests_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_purchases.GetPurchaseRequests();
+  SaveCsv(CsvExportService.ToCsv(new[]{"Request No","Date","Status","Lines","Requested Qty","Ordered Qty"},rows.Select(x=>new[]{x.Number,x.Date.ToString("yyyy-MM-dd"),x.Status,x.Lines.ToString(),x.Requested.ToString("0.###"),x.Ordered.ToString("0.###")})),"UnitFlow360-Purchase-Requests");
+ }
+ private void ExportPurchaseOrders_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_purchases.GetPurchaseOrders();
+  SaveCsv(CsvExportService.ToCsv(new[]{"PO No","Date","Supplier","Status","Lines","Ordered Qty","Received Qty","Pending Qty"},rows.Select(x=>new[]{x.Number,x.Date.ToString("yyyy-MM-dd"),x.Supplier,x.Status,x.Lines.ToString(),x.Ordered.ToString("0.###"),x.Received.ToString("0.###"),x.Pending.ToString("0.###")})),"UnitFlow360-Purchase-Orders");
+ }
+ private void ExportOperationsDispatch_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_dispatch.GetRegister();
+  SaveCsv(CsvExportService.ToCsv(new[]{"Dispatch No","Date","Party Code","Party","Transporter","Vehicle","LR","Lines","Qty","Status"},rows.Select(x=>new[]{x.DispatchNumber,x.DispatchDate.ToString("yyyy-MM-dd"),x.PartyCode,x.PartyName,x.Transporter,x.VehicleNumber,x.LrNumber,x.LineCount.ToString(),x.TotalQuantity.ToString("0.###"),x.Status})),"UnitFlow360-Dispatch");
+ }
+ private void ExportPacking_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_fulfilment.GetPackingRegister();
+  SaveCsv(CsvExportService.ToCsv(new[]{"Packing No","Date","Order No","Party","Packages","Lines","Qty","Status"},rows.Select(x=>new[]{x.Number,x.Date.ToString("yyyy-MM-dd"),x.OrderNumber,x.Party,x.Packages.ToString(),x.Lines.ToString(),x.Quantity.ToString("0.###"),x.Status})),"UnitFlow360-Packing");
+ }
+ private void ExportReturns_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_fulfilment.GetReturnRegister();
+  SaveCsv(CsvExportService.ToCsv(new[]{"Return No","Date","Dispatch No","Reason","Status","Qty"},rows.Select(x=>new[]{x.Number,x.Date.ToString("yyyy-MM-dd"),x.DispatchNumber,x.Reason,x.Status,x.Quantity.ToString("0.###")})),"UnitFlow360-Returns");
+ }
+ private void ExportAudit_Click(object sender,RoutedEventArgs e)
+ {
+  var rows=_audit.GetRegister();
+  SaveCsv(CsvExportService.ToCsv(new[]{"Date","User","Action","Entity Type","Entity Key","Details"},rows.Select(x=>new[]{x.Date.ToString("yyyy-MM-dd HH:mm:ss"),x.User,x.Action,x.EntityType,x.EntityKey,x.Details})),"UnitFlow360-Audit");
+ }
+ private void SaveCsv(string csv,string fileName)
+ {
+  var dialog=new SaveFileDialog {Title="Export operations register",Filter="CSV files (*.csv)|*.csv",DefaultExt=".csv",AddExtension=true,FileName=fileName+"-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".csv"};
+  if(dialog.ShowDialog(this)!=true)return;
+  try {File.WriteAllText(dialog.FileName,csv,new System.Text.UTF8Encoding(true));MessageBox.Show("CSV exported successfully.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);}
+  catch(Exception ex){ShowError(ex);}
+ }
+\n private void CheckIntegrity_Click(object sender,RoutedEventArgs e)
+ {
+  try {
+   var result=_maintenance.CheckCurrentDatabase();
+   MessageBox.Show($"Database integrity: {(result.IsHealthy?"OK":"ATTENTION")}\nSQLite: {result.IntegrityResult}\nForeign key violations: {result.ForeignKeyViolations}","UnitFlow360",MessageBoxButton.OK,result.IsHealthy?MessageBoxImage.Information:MessageBoxImage.Warning);
+  } catch(Exception ex){ShowError(ex);}
+ }
+ private void CreateBackup_Click(object sender,RoutedEventArgs e)
+ {
+  var dialog=new SaveFileDialog {Title="Create UnitFlow360 database backup",Filter="SQLite database backup (*.db)|*.db",DefaultExt=".db",AddExtension=true,FileName="UnitFlow360-Backup-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".db"};
+  if(dialog.ShowDialog(this)!=true)return;
+  try {var path=_maintenance.CreateBackup(dialog.FileName);MessageBox.Show("Backup created and verified:\n"+path,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);}
+  catch(Exception ex){ShowError(ex);}
+ }
+\n private void NewRequest_Click(object sender,RoutedEventArgs e)
+ {
+  var value=Prompt("New Purchase Request","Enter one item per line in this format: ITEM CODE | QUANTITY\nExample: RM-001 | 25\nUse item codes from the Item Master.");
+  if(value is null)return;
+  try {
+   var items=GetItemsByCode();
+   var lines=ParseRows(value,2).Select(p=>new PurchaseRequestLineInput(FindItem(items,p[0]),Decimal(p[1]))).ToList();
+   var number=_purchases.CreatePurchaseRequest(DateTime.Today,lines);
+   MessageBox.Show("Purchase request created: "+number,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+
+ private void RecordQuotation_Click(object sender,RoutedEventArgs e)
+ {
+  var request=Prompt("Supplier Quotation","Enter the Purchase Request number.");
+  if(request is null)return;
+  var supplierCode=Prompt("Supplier Quotation","Enter supplier code.");
+  if(supplierCode is null)return;
+  var value=Prompt("Quotation Lines","Enter ITEM CODE | QUANTITY | UNIT PRICE | TAX % | FREIGHT PER UNIT\nExample: RM-001 | 25 | 18.50 | 5 | 1.25");
+  if(value is null)return;
+  try {
+   using var db=DatabaseBootstrapper.CreateDbContext();
+   var supplier=db.Suppliers.SingleOrDefault(x=>x.Code.ToLower()==supplierCode.Trim().ToLower()&&x.IsActive)??throw new InvalidOperationException("Active supplier code not found.");
+   var items=GetItemsByCode();
+   var lines=ParseRows(value,5).Select(p=>new QuotationLineInput(FindItem(items,p[0]),Decimal(p[1]),Decimal(p[2]),Decimal(p[3]),Decimal(p[4]))).ToList();
+   var number=_purchases.RecordQuotation(request.Trim(),supplier.Id,DateTime.Today,null,lines);
+   MessageBox.Show("Supplier quotation recorded: "+number,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private void CompareQuotes_Click(object sender,RoutedEventArgs e)
+ {
+  var request=Prompt("Compare Supplier Quotes","Enter the Purchase Request number.");
+  if(request is null)return;
+  try {
+   var quotes=_purchases.CompareQuotations(request.Trim());
+   if(quotes.Count==0){MessageBox.Show("No supplier quotations have been recorded for this request.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+   var summary=string.Join(Environment.NewLine,quotes.Select(q=>$"ID {q.QuotationId} | {q.QuotationNumber} | {q.Supplier} | Total {q.Total:N2} | Valid until {q.ValidUntil:dd-MMM-yyyy}"));
+   MessageBox.Show(summary,"Quotation comparison (lowest total first)",MessageBoxButton.OK,MessageBoxImage.Information);
+   var idText=Prompt("Create Purchase Order","Enter the quotation ID to convert into a purchase order, or Cancel to leave unchanged.\n"+summary);
+   if(idText is null)return;
+   var number=_purchases.CreatePurchaseOrderFromQuotation(Int(idText),DateTime.Today,null);
+   MessageBox.Show("Purchase order created from selected quotation: "+number,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private void ReverseReceipt_Click(object sender,RoutedEventArgs e)
+ {
+  var number=Prompt("Reverse Goods Receipt","Enter the GRN number to reverse.");
+  if(number is null)return;
+  var reason=Prompt("Reversal Reason","Enter why this goods receipt must be reversed.");
+  if(reason is null)return;
+  try {
+   _purchases.ReverseGoodsReceipt(number.Trim(),reason);
+   MessageBox.Show("Goods receipt reversed. The system checks later stock issues before allowing reversal.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+\n private void NewPurchaseOrder_Click(object sender,RoutedEventArgs e)
+ {
+  var supplierCode=Prompt("New Purchase Order","Enter supplier code exactly as shown in Supplier Master.");
+  if(supplierCode is null)return;
+  var value=Prompt("Purchase Order Items","Enter one item per line: ITEM CODE | QUANTITY | UNIT PRICE\nExample: RM-001 | 25 | 18.50");
+  if(value is null)return;
+  try {
+   using var db=DatabaseBootstrapper.CreateDbContext();
+   var supplier=db.Suppliers.SingleOrDefault(x=>x.Code.ToLower()==supplierCode.Trim().ToLower()&&x.IsActive)??throw new InvalidOperationException("Active supplier code not found.");
+   var items=GetItemsByCode();
+   var lines=ParseRows(value,3).Select(p=>new PurchaseOrderLineInput(FindItem(items,p[0]),Decimal(p[1]),Decimal(p[2]))).ToList();
+   var number=_purchases.CreatePurchaseOrder(supplier.Id,DateTime.Today,null,lines);
+   MessageBox.Show("Purchase order created: "+number,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private void ReceiveGoods_Click(object sender,RoutedEventArgs e)
+ {
+  var po=Prompt("Receive Goods","Enter the Purchase Order number (example PO-2026-000001).");
+  if(po is null)return;
+  try {
+   var lines=_purchases.GetPurchaseOrderLines(po.Trim());
+   var guide=string.Join(Environment.NewLine,lines.Select(x=>$"Line ID {x.Id}: {x.ItemCode} - {x.ItemName}; pending {x.Pending:0.###}"));
+   var value=Prompt("Goods Receipt Lines","Enter PO LINE ID | RECEIVED QTY | REJECTED QTY | CONDITION\nExample: 12 | 20 | 2 | Mixed\nPending lines:\n"+guide);
+   if(value is null)return;
+   var input=ParseRows(value,4).Select(p=>new GoodsReceiptLineInput(Int(p[0]),Decimal(p[1]),Decimal(p[2]),p[3])).ToList();
+   var number=_purchases.ReceiveGoods(po.Trim(),DateTime.Today,input);
+   MessageBox.Show("Goods receipt posted: "+number+"\nAccepted quantities have been added to stock.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private void PackOrder_Click(object sender,RoutedEventArgs e)
+ {
+  var order=Prompt("Pack Customer Order","Enter the sales order number (example SO-2026-000001).");
+  if(order is null)return;
+  try {
+   var lines=_fulfilment.GetPackableOrderLines(order.Trim());
+   var guide=string.Join(Environment.NewLine,lines.Select(x=>$"Line ID {x.Id}: {x.ItemCode} - {x.ItemName}; pending {x.Pending:0.###}"));
+   var value=Prompt("Packing Quantities","Enter ORDER LINE ID | PACKED QTY\nExample: 8 | 10\nPending lines:\n"+guide);
+   if(value is null)return;
+   var packageText=Prompt("Package Count","Enter total number of packages.");
+   if(packageText is null)return;
+   var input=ParseRows(value,2).Select(p=>new PackingLineInput(Int(p[0]),Decimal(p[1]))).ToList();
+   var number=_fulfilment.CreatePacking(order.Trim(),DateTime.Today,input,Int(packageText));
+   MessageBox.Show("Packing document created: "+number,"UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private void RecordReturn_Click(object sender,RoutedEventArgs e)
+ {
+  var dispatch=Prompt("Customer Return","Enter the original dispatch number (example DSP-2026-000001).");
+  if(dispatch is null)return;
+  try {
+   var lines=_fulfilment.GetReturnableDispatchLines(dispatch.Trim());
+   var guide=string.Join(Environment.NewLine,lines.Select(x=>$"Dispatch line ID {x.Id}: {x.ItemCode} - {x.ItemName}; dispatched {x.Dispatched:0.###}; returned {x.Returned:0.###}"));
+   var reason=Prompt("Return Reason","Enter the reason for return.");
+   if(reason is null)return;
+   var value=Prompt("Returned Items","Enter DISPATCH LINE ID | RETURN QTY | USABLE/DAMAGED/REJECTED\nExample: 21 | 2 | Usable\nDispatch lines:\n"+guide);
+   if(value is null)return;
+   var input=ParseRows(value,3).Select(p=>new ReturnLineInput(Int(p[0]),Decimal(p[1]),p[2])).ToList();
+   var number=_fulfilment.RecordCustomerReturn(dispatch.Trim(),DateTime.Today,reason,input);
+   MessageBox.Show("Customer return recorded: "+number+"\nOnly Usable quantities are added back to inventory.","UnitFlow360",MessageBoxButton.OK,MessageBoxImage.Information);
+   RefreshAll();
+  } catch(Exception ex){ShowError(ex);}
+ }
+
+ private Dictionary<string,int> GetItemsByCode()
+ {
+  using var db=DatabaseBootstrapper.CreateDbContext();
+  return db.Items.Where(x=>x.IsActive).ToDictionary(x=>x.Code.Trim().ToUpperInvariant(),x=>x.Id);
+ }
+ private static int FindItem(Dictionary<string,int> items,string code)=>items.TryGetValue(code.Trim().ToUpperInvariant(),out var id)?id:throw new InvalidOperationException("Item code not found or inactive: "+code);
+ private static List<string[]> ParseRows(string value,int columns)
+ {
+  var rows=value.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+   .Where(x=>!x.TrimStart().StartsWith("#"))
+   .Select(x=>x.Split('|').Select(p=>p.Trim()).ToArray()).ToList();
+  if(rows.Count==0||rows.Any(x=>x.Length!=columns))throw new InvalidOperationException($"Enter data in {columns} columns separated by |, one record per line.");
+  return rows;
+ }
+ private static decimal Decimal(string value)=>decimal.TryParse(value,NumberStyles.Number,CultureInfo.InvariantCulture,out var x)?x:throw new InvalidOperationException("Invalid number: "+value);
+ private static int Int(string value)=>int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var x)?x:throw new InvalidOperationException("Invalid whole number: "+value);
+ private static void ShowError(Exception ex)=>MessageBox.Show(ex.Message,"Operation could not be completed",MessageBoxButton.OK,MessageBoxImage.Warning);
+
+ private string? Prompt(string title,string instructions)
+ {
+  var dialog=new Window {Title=title,Owner=this,Width=650,Height=440,MinWidth=520,MinHeight=340,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.CanResize,Background=Brushes.White};
+  var root=new Grid {Margin=new Thickness(18)};
+  root.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+  root.RowDefinitions.Add(new RowDefinition {Height=new GridLength(1,GridUnitType.Star)});
+  root.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+  var label=new TextBlock {Text=instructions,TextWrapping=TextWrapping.Wrap,Foreground=Brushes.DarkSlateGray,Margin=new Thickness(0,0,0,10)};
+  Grid.SetRow(label,0);root.Children.Add(label);
+  var box=new TextBox {AcceptsReturn=true,AcceptsTab=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,FontFamily=new FontFamily("Consolas"),FontSize=13,Padding=new Thickness(8)};
+  Grid.SetRow(box,1);root.Children.Add(box);
+  var buttons=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
+  var ok=new Button {Content="Continue",Padding=new Thickness(18,8),MinWidth=100,IsDefault=true,Background=new SolidColorBrush(Color.FromRgb(23,107,135)),Foreground=Brushes.White,BorderThickness=new Thickness(0)};
+  var cancel=new Button {Content="Cancel",Padding=new Thickness(18,8),MinWidth=90,Margin=new Thickness(8,0,0,0),IsCancel=true};
+  ok.Click+=(s,e)=>{dialog.DialogResult=true;};
+  buttons.Children.Add(ok);buttons.Children.Add(cancel);Grid.SetRow(buttons,2);root.Children.Add(buttons);
+  dialog.Content=root;
+  return dialog.ShowDialog()==true?box.Text:null;
+ }
+}

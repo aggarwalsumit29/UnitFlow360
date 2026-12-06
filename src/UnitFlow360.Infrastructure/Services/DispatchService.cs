@@ -161,6 +161,7 @@ public sealed class DispatchService
         var totalOrdered = order.Lines.Sum(x => x.Quantity);
         order.Status = totalDispatched >= totalOrdered ? "Dispatched" : "PartiallyDispatched";
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.AuditEntries.Add(new AuditEntry { Action = "Posted", EntityType = "DispatchDocument", EntityKey = number, Details = $"Sales order {order.OrderNumber}; quantity {lines.Sum(x => x.Quantity):0.###}" });
         db.SaveChanges();
         tx.Commit();
         return number;

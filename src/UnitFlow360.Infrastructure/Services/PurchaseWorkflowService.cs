@@ -52,7 +52,7 @@ public sealed class PurchaseWorkflowService
   return db.SupplierQuotations.AsNoTracking().Include(x=>x.Lines).Where(x=>x.PurchaseRequestId==request.Id)
    .OrderBy(x=>x.QuotationDate).Select(x=>new QuoteComparisonRow(x.Id,x.QuotationNumber,x.SupplierNameSnapshot,
     x.Lines.Sum(l=>l.Quantity*l.UnitPrice),x.Lines.Sum(l=>l.Quantity*l.UnitPrice*l.TaxPercent/100m),
-    x.Lines.Sum(l=>l.Quantity*l.FreightPerUnit),x.Lines.Sum(l=>l.Quantity*l.UnitPrice*(1+l.TaxPercent/100m)+l.Quantity*l.FreightPerUnit),x.ValidUntil)).ToList();
+    x.Lines.Sum(l=>l.Quantity*l.FreightPerUnit),x.Lines.Sum(l=>l.Quantity*l.UnitPrice*(1+l.TaxPercent/100m)+l.Quantity*l.FreightPerUnit),x.ValidUntil)).AsEnumerable().OrderBy(x=>x.Total).ToList();
  }
 
  public string CreatePurchaseOrderFromQuotation(int quotationId,DateTime orderDate,DateTime? expectedDate)
