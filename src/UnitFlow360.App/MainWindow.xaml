@@ -241,6 +241,38 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Party Order History" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Customer-wise Order History" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                            <TextBlock Text="Review every order placed by a customer, including quantities already dispatched and quantities still pending." Foreground="#667788" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Refresh" Click="RefreshPartyOrderHistory_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Export CSV" Click="ExportPartyOrderHistory_Click" Padding="14,8"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBlock Text="Select customer" VerticalAlignment="Center" Foreground="#425466" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="PartyOrderHistoryBox" Width="420" Height="36" Padding="7" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="PartyOrderHistory_SelectionChanged"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="PartyOrderHistoryGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="150"/>
+                            <DataGridTextColumn Header="Order Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" Width="115"/>
+                            <DataGridTextColumn Header="Required By" Binding="{Binding RequiredByDate, StringFormat=dd-MMM-yyyy}" Width="115"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="115"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="70"/>
+                            <DataGridTextColumn Header="Ordered Qty" Binding="{Binding OrderedQuantity, StringFormat=N3}" Width="115"/>
+                            <DataGridTextColumn Header="Dispatched Qty" Binding="{Binding DispatchedQuantity, StringFormat=N3}" Width="125"/>
+                            <DataGridTextColumn Header="Pending Qty" Binding="{Binding PendingQuantity, StringFormat=N3}" Width="115"/>
+                            <DataGridTextColumn Header="Net Amount" Binding="{Binding NetAmount, StringFormat=N2}" Width="120"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="Dispatch" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
