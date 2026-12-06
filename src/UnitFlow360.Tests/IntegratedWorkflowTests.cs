@@ -74,4 +74,47 @@ public sealed class IntegratedWorkflowTests
    Assert.Equal(partyId,db.DispatchDocuments.Single(x=>x.DispatchNumber==dispatch).PartyId);
   }
  }
+
+ [Fact]
+ public void Confirming_new_order_reserves_stock_for_partially_dispatched_orders()
+ {
+  var setup=CreateDatabase();using var connection=setup.Connection;var factory=setup.Factory;
+  int partyId,itemId;
+  using(var db=factory())
+  {
+   var category=new ItemCategory{Name="Finished Goods"};var party=new Party{Code="C-2",Name="Customer Two"};
+   db.AddRange(category,party);db.SaveChanges();partyId=party.Id;
+   var item=new Item{Code="FG-2",Name="Reserved Item",CategoryId=category.Id,UnitOfMeasure="Nos"};db.Items.Add(item);db.SaveChanges();itemId=item.Id;
+   db.StockMovements.Add(new StockMovement{DocumentNumber="OPEN-2",MovementType="Opening",MovementDate=DateTime.Today,Lines={new StockMovementLine{ItemId=item.Id,ItemCodeSnapshot=item.Code,ItemNameSnapshot=item.Name,UnitOfMeasureSnapshot="Nos",Quantity=10}}});
+   var order=new SalesOrder{OrderNumber="SO-2",PartyId=party.Id,PartyCodeSnapshot=party.Code,PartyNameSnapshot=party.Name,OrderDate=DateTime.Today,Status="PartiallyDispatched"};
+   order.Lines.Add(new SalesOrderLine{ItemId=item.Id,ItemCodeSnapshot=item.Code,ItemNameSnapshot=item.Name,UnitOfMeasureSnapshot="Nos",Quantity=10,UnitPrice=5});
+   db.SalesOrders.Add(order);db.SaveChanges();
+   var dispatch=new DispatchDocument{DispatchNumber="DSP-2026-000001",DispatchDate=DateTime.Today,PartyId=party.Id,PartyCodeSnapshot=party.Code,PartyNameSnapshot=party.Name};
+   dispatch.Lines.Add(new DispatchLine{SalesOrderLineId=order.Lines.Single().Id,ItemId=item.Id,ItemCodeSnapshot=item.Code,ItemNameSnapshot=item.Name,UnitOfMeasureSnapshot="Nos",Quantity=8});
+   db.DispatchDocuments.Add(dispatch);db.SaveChanges();
+  }
+  var orders=new SalesOrderService();
+  var newOrder=orders.CreateDraft(partyId,DateTime.Today,null,null,new[]{new SalesOrderLine{ItemId=itemId,Quantity=9,UnitPrice=5}});
+  Assert.Throws<InvalidOperationException>(()=>orders.Confirm(newOrder));
+ }
+
+ [Fact]
+ public void Purchase_orders_from_multiple_quotes_cannot_exceed_request_quantity()
+ {
+  var setup=CreateDatabase();using var connection=setup.Connection;var factory=setup.Factory;
+  int itemId,supplierId;
+  using(var db=factory())
+  {
+   var category=new ItemCategory{Name="Raw Materials"};var supplier=new Supplier{Code="SUP-2",Name="Supplier Two"};
+   db.AddRange(category,supplier);db.SaveChanges();supplierId=supplier.Id;
+   var item=new Item{Code="RM-2",Name="Second Raw Material",CategoryId=category.Id,UnitOfMeasure="Kg"};db.Items.Add(item);db.SaveChanges();itemId=item.Id;
+  }
+  var service=new PurchaseWorkflowService(factory);
+  var request=service.CreatePurchaseRequest(DateTime.Today,new[]{new PurchaseRequestLineInput(itemId,10m)});
+  var first=service.RecordQuotation(request,supplierId,DateTime.Today,null,new[]{new QuotationLineInput(itemId,7m,10m)});
+  var second=service.RecordQuotation(request,supplierId,DateTime.Today,null,new[]{new QuotationLineInput(itemId,7m,11m)});
+  service.CreatePurchaseOrderFromQuotation(Assert.Single(service.CompareQuotations(request).Where(x=>x.QuotationNumber==first)).QuotationId,DateTime.Today,null);
+  var secondId=Assert.Single(service.CompareQuotations(request).Where(x=>x.QuotationNumber==second)).QuotationId;
+  Assert.Throws<InvalidOperationException>(()=>service.CreatePurchaseOrderFromQuotation(secondId,DateTime.Today,null));
+ }
 }
