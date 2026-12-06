@@ -1,0 +1,77 @@
+<Window x:Class="UnitFlow360.App.ProcurementReportsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360 - Procurement Reports" Height="760" Width="1180" MinHeight="600" MinWidth="900"
+        WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel><TextBlock Text="Procurement Reports" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Supplier performance, item buying history, overdue orders and monthly trends." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
+            <Button DockPanel.Dock="Right" Content="Refresh All" Click="RefreshAll_Click" Padding="16,9" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TabControl Grid.Row="1" Background="Transparent">
+            <TabItem Header="Dashboard" Padding="14,7">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <TextBlock Text="As of date:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <DatePicker x:Name="AsOfDatePicker" Width="150" SelectedDateChanged="AsOfDate_Changed"/>
+                        <Button Content="Refresh" Click="RefreshDashboard_Click" Margin="10,0,0,0" Padding="14,5"/>
+                    </StackPanel>
+                    <UniformGrid Grid.Row="1" Columns="3" Rows="2">
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Open Purchase Orders" Foreground="#667788"/><TextBlock x:Name="OpenOrdersValue" FontSize="30" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Overdue Purchase Orders" Foreground="#667788"/><TextBlock x:Name="OverdueOrdersValue" FontSize="30" FontWeight="Bold" Foreground="#B54736"/></StackPanel></Border>
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Pending Quantity" Foreground="#667788"/><TextBlock x:Name="PendingQtyValue" FontSize="30" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Pending Purchase Value" Foreground="#667788"/><TextBlock x:Name="PendingValueValue" FontSize="26" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Current Month Ordered Value" Foreground="#667788"/><TextBlock x:Name="MonthOrderedValue" FontSize="26" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                        <Border Background="White" CornerRadius="8" Margin="6" Padding="18"><StackPanel><TextBlock Text="Month Accepted / Rejected" Foreground="#667788"/><TextBlock x:Name="MonthReceiptValue" FontSize="24" FontWeight="Bold" Foreground="#176B87"/></StackPanel></Border>
+                    </UniformGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Supplier Summary" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBox x:Name="SupplierSearchBox" Width="220" Height="32" Padding="7" VerticalContentAlignment="Center" ToolTip="Supplier name or code"/>
+                        <DatePicker x:Name="SupplierFromDate" Width="145" Margin="8,0,0,0"/>
+                        <DatePicker x:Name="SupplierToDate" Width="145" Margin="8,0,0,0"/>
+                        <Button Content="Apply" Click="SupplierRefresh_Click" Margin="8,0,0,0" Padding="14,5"/>
+                        <Button Content="Export CSV" Click="SupplierExport_Click" Margin="8,0,0,0" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="SupplierGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Item Purchase History" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBox x:Name="ItemSearchBox" Width="240" Height="32" Padding="7" VerticalContentAlignment="Center" ToolTip="Item code or name"/>
+                        <DatePicker x:Name="ItemFromDate" Width="145" Margin="8,0,0,0"/>
+                        <DatePicker x:Name="ItemToDate" Width="145" Margin="8,0,0,0"/>
+                        <Button Content="Apply" Click="ItemRefresh_Click" Margin="8,0,0,0" Padding="14,5"/>
+                        <Button Content="Export CSV" Click="ItemExport_Click" Margin="8,0,0,0" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="ItemGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Overdue Orders" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Orders past expected receipt date with accepted balance deducted." VerticalAlignment="Center" Foreground="#667788"/>
+                        <Button DockPanel.Dock="Right" Content="Export CSV" Click="OverdueExport_Click" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="OverdueGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Monthly Summary" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Calendar-year purchase and receipt totals" VerticalAlignment="Center" Foreground="#667788"/>
+                        <TextBox x:Name="YearBox" Width="90" Margin="10,0,0,0" Height="30" Padding="6" Text="2026"/>
+                        <Button Content="Apply" Click="MonthlyRefresh_Click" Margin="8,0,0,0" Padding="14,5"/>
+                        <Button Content="Export CSV" Click="MonthlyExport_Click" Margin="8,0,0,0" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="MonthlyGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
