@@ -96,6 +96,26 @@ public sealed class InventoryPersistenceTests
     }
 
     [Fact]
+    public async Task Item_ledger_shows_chronological_in_out_and_running_balance()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+        service.PostMovement("Opening", new DateTime(2026, 12, 1), new[] { (itemId, 10m) }, "Opening");
+        service.PostMovement("Receipt", new DateTime(2026, 12, 3), new[] { (itemId, 5m) }, "Supplier GRN");
+        service.PostMovement("Issue", new DateTime(2026, 12, 4), new[] { (itemId, 4m) }, "Production");
+        service.PostMovement("AdjustmentOut", new DateTime(2026, 12, 5), new[] { (itemId, 1m) }, "Damage");
+
+        var rows = service.GetItemLedger(itemId);
+        Assert.Equal(4, rows.Count);
+        Assert.Equal(new[] { 10m, 5m, 0m, 0m }, rows.Select(x => x.StockIn));
+        Assert.Equal(new[] { 0m, 0m, 4m, 1m }, rows.Select(x => x.StockOut));
+        Assert.Equal(new[] { 10m, 15m, 11m, 10m }, rows.Select(x => x.Balance));
+        Assert.Equal(new[] { "Opening", "Receipt", "Issue", "AdjustmentOut" }, rows.Select(x => x.MovementType));
+    }
+
+    [Fact]
     public async Task Stock_movement_restricts_deleting_referenced_item()
     {
         var (connection, options, itemId) = await CreateDatabase();

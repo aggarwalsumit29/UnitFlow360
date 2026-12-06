@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         LoadParties();
         LoadSuppliers();
         LoadInventory();
+        LoadItemLedger();
     }
 
     private void LoadInventory()
@@ -29,13 +30,38 @@ public partial class MainWindow : Window
         StockLedgerGrid.ItemsSource = _inventoryService.GetLedgerRows();
     }
 
+    private void LoadItemLedger()
+    {
+        if (LedgerItemBox is null) return;
+        var selectedId = LedgerItemBox.SelectedValue is int id ? id : (int?)null;
+        LedgerItemBox.ItemsSource = _inventoryService.GetActiveItems();
+        if (selectedId.HasValue && _inventoryService.GetActiveItems().Any(x => x.Id == selectedId.Value))
+            LedgerItemBox.SelectedValue = selectedId.Value;
+        else if (LedgerItemBox.Items.Count > 0)
+            LedgerItemBox.SelectedIndex = 0;
+        else
+            ItemLedgerGrid.ItemsSource = Array.Empty<ItemStockLedgerRow>();
+        LoadSelectedItemLedger();
+    }
+
+    private void LoadSelectedItemLedger()
+    {
+        if (LedgerItemBox?.SelectedValue is int itemId)
+            ItemLedgerGrid.ItemsSource = _inventoryService.GetItemLedger(itemId);
+        else if (ItemLedgerGrid is not null)
+            ItemLedgerGrid.ItemsSource = Array.Empty<ItemStockLedgerRow>();
+    }
+
+    private void LedgerItem_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadSelectedItemLedger();
+    private void RefreshItemLedger_Click(object sender, RoutedEventArgs e) => LoadItemLedger();
+
     private void InventorySearch_TextChanged(object sender, TextChangedEventArgs e) => LoadInventory();
     private void RefreshInventory_Click(object sender, RoutedEventArgs e) => LoadInventory();
 
     private void NewStockMovement_Click(object sender, RoutedEventArgs e)
     {
         var editor = new StockMovementEditorWindow { Owner = this };
-        if (editor.ShowDialog() == true) LoadInventory();
+        if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
     }
 
     private void LoadItems()

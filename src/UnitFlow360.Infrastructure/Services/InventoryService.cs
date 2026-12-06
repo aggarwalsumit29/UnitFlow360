@@ -10,6 +10,8 @@ public sealed record InventoryBalanceRow(int ItemId, string ItemCode, string Ite
 public sealed record InventoryItemOption(int Id, string DisplayName);
 public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate,
     string MovementType, string Reference, int LineCount, string Notes);
+public sealed record ItemStockLedgerRow(DateTime MovementDate, string DocumentNumber,
+    string MovementType, string Reference, decimal StockIn, decimal StockOut, decimal Balance, string Notes);
 
 public sealed class InventoryService
 {
@@ -66,6 +68,40 @@ public sealed class InventoryService
         return db.StockMovements.AsNoTracking().OrderByDescending(x => x.MovementDate)
             .ThenByDescending(x => x.Id).Select(x => new StockLedgerRow(x.DocumentNumber,
                 x.MovementDate, x.MovementType, x.Reference ?? "", x.Lines.Count, x.Notes ?? "")).ToList();
+    }
+
+    public IReadOnlyList<ItemStockLedgerRow> GetItemLedger(int itemId)
+    {
+        using var db = CreateContext();
+        var exists = db.Items.Any(x => x.Id == itemId);
+        if (!exists) throw new InvalidOperationException("The selected item could not be found.");
+
+        var entries = db.StockMovementLines.AsNoTracking()
+            .Where(x => x.ItemId == itemId)
+            .Select(x => new
+            {
+                x.Quantity,
+                x.StockMovement!.DocumentNumber,
+                x.StockMovement.MovementDate,
+                x.StockMovement.MovementType,
+                Reference = x.StockMovement.Reference ?? "",
+                Notes = x.StockMovement.Notes ?? "",
+                x.StockMovement.Id
+            })
+            .OrderBy(x => x.MovementDate).ThenBy(x => x.Id)
+            .ToList();
+
+        var balance = 0m;
+        var rows = new List<ItemStockLedgerRow>(entries.Count);
+        foreach (var entry in entries)
+        {
+            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" ? entry.Quantity : 0m;
+            var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity : 0m;
+            balance += stockIn - stockOut;
+            rows.Add(new ItemStockLedgerRow(entry.MovementDate, entry.DocumentNumber,
+                entry.MovementType, entry.Reference, stockIn, stockOut, balance, entry.Notes));
+        }
+        return rows;
     }
 
     public string PostMovement(string movementType, DateTime movementDate,

@@ -110,6 +110,34 @@
         </DataGrid>
     </Grid>
 </TabItem>
+            <TabItem Header="Item Ledger" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="Item-wise Stock Ledger" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                        <TextBlock Text="Review every stock transaction for one item and follow the running balance over time." Foreground="#667788" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,12">
+                        <TextBlock Text="Select item" VerticalAlignment="Center" Foreground="#425466" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="LedgerItemBox" Width="420" Height="36" Padding="7" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectionChanged="LedgerItem_SelectionChanged"/>
+                        <Button Content="Refresh Ledger" Click="RefreshItemLedger_Click" Margin="10,0,0,0" Padding="14,7"/>
+                    </DockPanel>
+                    <DataGrid x:Name="ItemLedgerGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="36"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding MovementDate, StringFormat=dd-MMM-yyyy}" Width="115"/>
+                            <DataGridTextColumn Header="Document No." Binding="{Binding DocumentNumber}" Width="155"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding MovementType}" Width="125"/>
+                            <DataGridTextColumn Header="Reference" Binding="{Binding Reference}" Width="150"/>
+                            <DataGridTextColumn Header="Stock In" Binding="{Binding StockIn, StringFormat=N3}" Width="115"/>
+                            <DataGridTextColumn Header="Stock Out" Binding="{Binding StockOut, StringFormat=N3}" Width="115"/>
+                            <DataGridTextColumn Header="Running Balance" Binding="{Binding Balance, StringFormat=N3}" Width="145"/>
+                            <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="Categories" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
