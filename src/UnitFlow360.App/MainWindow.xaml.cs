@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly PartySupplierMasterService _partyService = new();
     private readonly InventoryService _inventoryService = new();
     private int? _selectedCategoryId;
+    private readonly SalesOrderService _salesOrderService = new();
 
     public MainWindow()
     {
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
         LoadSuppliers();
         LoadInventory();
         LoadItemLedger();
+        LoadSalesOrders();
     }
 
     private void LoadInventory()
@@ -129,6 +131,37 @@ public partial class MainWindow : Window
             MessageBox.Show("The report could not be saved. " + ex.Message, "Export failed",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+
+    private void LoadSalesOrders()
+    {
+        if (SalesOrdersGrid is null) return;
+        var status = (SalesOrderStatusFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+        SalesOrdersGrid.ItemsSource = _salesOrderService.GetOrderSummaries(SalesOrderSearchBox?.Text, status, SalesOrderFromDate?.SelectedDate, SalesOrderToDate?.SelectedDate);
+    }
+    private void SalesOrderSearch_TextChanged(object sender, TextChangedEventArgs e) => LoadSalesOrders();
+    private void SalesOrderStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadSalesOrders();
+    private void SalesOrderDate_Changed(object sender, SelectionChangedEventArgs e) => LoadSalesOrders();
+    private void RefreshSalesOrders_Click(object sender, RoutedEventArgs e) => LoadSalesOrders();
+    private void ClearSalesOrderDates_Click(object sender, RoutedEventArgs e)
+    {
+        SalesOrderFromDate.SelectedDate = null;
+        SalesOrderToDate.SelectedDate = null;
+        LoadSalesOrders();
+    }
+    private void ExportSalesOrders_Click(object sender, RoutedEventArgs e)
+    {
+        var status = (SalesOrderStatusFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+        var rows = _salesOrderService.GetOrderSummaries(SalesOrderSearchBox?.Text, status, SalesOrderFromDate?.SelectedDate, SalesOrderToDate?.SelectedDate);
+        var csv = CsvExportService.ToCsv(
+            new[] { "Order No.", "Order Date", "Required By", "Party Code", "Party Name", "Status", "Lines", "Total Qty", "Gross", "Discount", "Net Amount", "Overdue", "Days To Due" },
+            rows.Select(x => new[] { x.OrderNumber, x.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.RequiredByDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", x.PartyCode, x.PartyName, x.Status,
+                x.LineCount.ToString(CultureInfo.InvariantCulture), x.TotalQuantity.ToString("0.###", CultureInfo.InvariantCulture),
+                x.GrossAmount.ToString("0.00", CultureInfo.InvariantCulture), x.DiscountAmount.ToString("0.00", CultureInfo.InvariantCulture),
+                x.NetAmount.ToString("0.00", CultureInfo.InvariantCulture), x.IsOverdue ? "Yes" : "No", x.DaysToDue.ToString(CultureInfo.InvariantCulture) }));
+        SaveCsv(csv, "UnitFlow360-Sales-Orders");
     }
 
     private void LoadItems()

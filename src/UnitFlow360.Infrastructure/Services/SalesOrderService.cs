@@ -4,6 +4,8 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
+public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
+
 public sealed class SalesOrderService
 {
     public string CreateDraft(int partyId, DateTime orderDate, DateTime? requiredByDate,
@@ -106,6 +108,37 @@ public sealed class SalesOrderService
                 || x.PartyCodeSnapshot.ToLower().Contains(term));
         }
         return query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).ToList();
+    }
+
+
+    public IReadOnlyList<SalesOrderSummaryRow> GetOrderSummaries(string? search = null, string status = "All", DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines).AsQueryable();
+        if (fromDate.HasValue) query = query.Where(x => x.OrderDate >= fromDate.Value.Date);
+        if (toDate.HasValue) query = query.Where(x => x.OrderDate < toDate.Value.Date.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(status) && status != "All") query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(x => x.OrderNumber.ToLower().Contains(term) || x.PartyCodeSnapshot.ToLower().Contains(term) || x.PartyNameSnapshot.ToLower().Contains(term));
+        }
+        return query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).AsEnumerable().Select(BuildSummary).ToList();
+    }
+
+    public static SalesOrderSummaryRow BuildSummary(SalesOrder order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        var lines = order.Lines ?? new List<SalesOrderLine>();
+        var gross = lines.Sum(x => x.Quantity * x.UnitPrice);
+        var discount = lines.Sum(x => x.Quantity * x.UnitPrice * x.DiscountPercent / 100m);
+        var today = DateTime.Today;
+        var due = order.RequiredByDate?.Date;
+        var overdue = order.Status == "Confirmed" && due.HasValue && due.Value < today;
+        var daysToDue = due.HasValue ? (due.Value - today).Days : 0;
+        return new SalesOrderSummaryRow(order.Id, order.OrderNumber, order.OrderDate, order.RequiredByDate,
+            order.PartyCodeSnapshot, order.PartyNameSnapshot, order.Status, lines.Count, lines.Sum(x => x.Quantity),
+            decimal.Round(gross, 2), decimal.Round(discount, 2), decimal.Round(gross - discount, 2), overdue, daysToDue);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

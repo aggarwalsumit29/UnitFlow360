@@ -58,6 +58,12 @@
 
 ## Milestone 5 — Customer orders and fulfilment
 
+- [x] Sales order register with search by order number and customer.
+- [x] Filter orders by status and order-date range.
+- [x] Display line count, total quantity, gross value, discount and net value.
+- [x] Highlight confirmed orders whose required-by date has passed.
+- [x] Export filtered sales order register to UTF-8 CSV.
+
 - Date-wise customer orders.
 - Price-list and discount application.
 - Order amendments and cancellations.
