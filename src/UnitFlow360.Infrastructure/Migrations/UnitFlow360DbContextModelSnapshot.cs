@@ -124,7 +124,6 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.ItemCategory", b => b.Navigation("Items"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.Item", b => b.Navigation("Category"));
-        modelBuilder.Entity("UnitFlow360.Core.Entities.Party", b => b.Navigation("SalesOrders"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SalesOrder", b => { b.Navigation("Lines"); b.Navigation("Party"); });
     }
 }
