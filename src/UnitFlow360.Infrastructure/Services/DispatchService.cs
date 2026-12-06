@@ -8,6 +8,20 @@ public sealed record DispatchableOrderRow(string OrderNumber, DateTime OrderDate
 public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, string ItemCode, string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal Pending, decimal UnitPrice);
 public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
+public sealed record DispatchPartyOption(int Id, string Code, string Name, string? TransporterName);
+public sealed class ConsolidatedDispatchLine
+{
+    public int SalesOrderLineId { get; init; }
+    public string OrderNumber { get; init; } = "";
+    public DateTime OrderDate { get; init; }
+    public string ItemCode { get; init; } = "";
+    public string ItemName { get; init; } = "";
+    public string Unit { get; init; } = "";
+    public decimal Ordered { get; init; }
+    public decimal PreviouslyDispatched { get; init; }
+    public decimal Pending { get; init; }
+    public decimal DispatchNow { get; set; }
+}
 
 public sealed class DispatchService
 {
@@ -160,6 +174,152 @@ public sealed class DispatchService
         var totalOrdered = order.Lines.Sum(x => x.Quantity);
         order.Status = totalDispatched >= totalOrdered ? "Dispatched" : "PartiallyDispatched";
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+        tx.Commit();
+        return number;
+    }
+
+
+    public IReadOnlyList<DispatchPartyOption> GetDispatchableParties()
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        return db.SalesOrders.AsNoTracking()
+            .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
+            .Select(x => new { x.PartyId, x.PartyCodeSnapshot, x.PartyNameSnapshot })
+            .Distinct().OrderBy(x => x.PartyNameSnapshot)
+            .Select(x => new DispatchPartyOption(x.PartyId, x.PartyCodeSnapshot, x.PartyNameSnapshot,
+                db.Parties.Where(p => p.Id == x.PartyId).Select(p => p.TransporterName).FirstOrDefault()))
+            .ToList();
+    }
+
+    public IReadOnlyList<ConsolidatedDispatchLine> GetPendingLinesForParty(int partyId)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.PartyId == partyId && (x.Status == "Confirmed" || x.Status == "PartiallyDispatched"))
+            .OrderBy(x => x.OrderDate).ThenBy(x => x.OrderNumber).ToList();
+        var ids = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
+        var shipped = db.DispatchLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId)
+            .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        return orders.SelectMany(order => order.Lines.Select(line =>
+        {
+            var done = shipped.GetValueOrDefault(line.Id);
+            return new ConsolidatedDispatchLine
+            {
+                SalesOrderLineId = line.Id, OrderNumber = order.OrderNumber, OrderDate = order.OrderDate,
+                ItemCode = line.ItemCodeSnapshot, ItemName = line.ItemNameSnapshot,
+                Unit = line.UnitOfMeasureSnapshot, Ordered = line.Quantity,
+                PreviouslyDispatched = done, Pending = line.Quantity - done
+            };
+        })).Where(x => x.Pending > 0).ToList();
+    }
+
+    public string CreateConsolidatedDispatch(int partyId, DateTime dispatchDate,
+        IEnumerable<DispatchLineRequest> requestedLines, string? transporter = null,
+        string? vehicleNumber = null, string? lrNumber = null, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(requestedLines);
+        var requests = requestedLines.ToList();
+        if (requests.Count == 0) throw new InvalidOperationException("Enter at least one dispatch quantity.");
+        if (requests.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
+            throw new InvalidOperationException("Dispatch quantities must be positive and have no more than 3 decimal places.");
+        if (requests.GroupBy(x => x.SalesOrderLineId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("A sales order line can appear only once in a dispatch.");
+
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var tx = db.Database.BeginTransaction();
+        var party = db.Parties.SingleOrDefault(x => x.Id == partyId)
+            ?? throw new InvalidOperationException("Customer not found.");
+        var ids = requests.Select(x => x.SalesOrderLineId).ToList();
+        var sourceLines = db.SalesOrderLines.Include(x => x.SalesOrder)
+            .Where(x => ids.Contains(x.Id)).ToList();
+        if (sourceLines.Count != ids.Count || sourceLines.Any(x => x.SalesOrder!.PartyId != partyId
+            || x.SalesOrder.Status is not ("Confirmed" or "PartiallyDispatched")))
+            throw new InvalidOperationException("All selected lines must belong to this customer and to open confirmed orders.");
+
+        var shipped = db.DispatchLines.Where(x => ids.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        var sourceById = sourceLines.ToDictionary(x => x.Id);
+        foreach (var request in requests)
+        {
+            var pending = sourceById[request.SalesOrderLineId].Quantity - shipped.GetValueOrDefault(request.SalesOrderLineId);
+            if (request.Quantity > pending)
+                throw new InvalidOperationException($"Dispatch quantity exceeds pending quantity for {sourceById[request.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}.");
+        }
+
+        var quantitiesByItem = requests.GroupBy(x => sourceById[x.SalesOrderLineId].ItemId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        foreach (var (itemId, dispatchQty) in quantitiesByItem)
+        {
+            var movements = db.StockMovementLines.AsNoTracking().Where(x => x.ItemId == itemId)
+                .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+            var onHand = movements.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
+                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+            var openLines = db.SalesOrderLines.AsNoTracking()
+                .Where(x => x.ItemId == itemId
+                    && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
+                .Select(x => new { x.Id, x.Quantity }).ToList();
+            var openIds = openLines.Select(x => x.Id).ToList();
+            var dispatchedByLine = db.DispatchLines.AsNoTracking().Where(x => openIds.Contains(x.SalesOrderLineId))
+                .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+                .ToDictionary(x => x.Id, x => x.Quantity);
+            var reserved = openLines.Sum(x => Math.Max(0m, x.Quantity - dispatchedByLine.GetValueOrDefault(x.Id)));
+            if (onHand < reserved)
+                throw new InvalidOperationException($"Stock for item ID {itemId} is already below total customer reservations. Review inventory before dispatch.");
+            if (dispatchQty > onHand)
+                throw new InvalidOperationException($"Dispatch quantity exceeds physical stock on hand for item ID {itemId}.");
+        }
+
+        var prefix = $"DSP-{dispatchDate:yyyy}-";
+        var last = db.DispatchDocuments.Where(x => x.DispatchNumber.StartsWith(prefix))
+            .Select(x => x.DispatchNumber).OrderByDescending(x => x).FirstOrDefault();
+        var sequence = 1;
+        if (last is not null && int.TryParse(last[prefix.Length..], out var previous)) sequence = previous + 1;
+        var number = prefix + sequence.ToString("D6");
+        var dispatch = new DispatchDocument
+        {
+            DispatchNumber = number, DispatchDate = dispatchDate.Date, PartyId = party.Id,
+            PartyCodeSnapshot = party.Code, PartyNameSnapshot = party.Name,
+            TransporterName = Clean(transporter), VehicleNumber = Clean(vehicleNumber),
+            LrNumber = Clean(lrNumber), Notes = Clean(notes), Status = "Posted"
+        };
+        foreach (var request in requests)
+        {
+            var source = sourceById[request.SalesOrderLineId];
+            dispatch.Lines.Add(new DispatchLine
+            {
+                SalesOrderLineId = source.Id, ItemId = source.ItemId,
+                ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
+                UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = request.Quantity
+            });
+        }
+        db.DispatchDocuments.Add(dispatch);
+        db.StockMovements.Add(new StockMovement
+        {
+            DocumentNumber = number, MovementType = "Issue", MovementDate = dispatchDate.Date,
+            Reference = string.Join(", ", sourceLines.Select(x => x.SalesOrder!.OrderNumber).Distinct()),
+            Notes = "Customer dispatch " + number,
+            Lines = dispatch.Lines.Select(x => new StockMovementLine
+            {
+                ItemId = x.ItemId, ItemCodeSnapshot = x.ItemCodeSnapshot,
+                ItemNameSnapshot = x.ItemNameSnapshot, UnitOfMeasureSnapshot = x.UnitOfMeasureSnapshot,
+                Quantity = x.Quantity
+            }).ToList()
+        });
+        db.SaveChanges();
+
+        foreach (var order in sourceLines.Select(x => x.SalesOrder!).DistinctBy(x => x.Id))
+        {
+            var orderLineIds = order.Lines.Select(x => x.Id).ToList();
+            var dispatchedTotal = db.DispatchLines.Where(x => orderLineIds.Contains(x.SalesOrderLineId))
+                .ToList().Sum(x => x.Quantity);
+            var orderedTotal = order.Lines.Sum(x => x.Quantity);
+            order.Status = dispatchedTotal >= orderedTotal ? "Dispatched" : "PartiallyDispatched";
+            order.UpdatedAtUtc = DateTime.UtcNow;
+        }
         db.SaveChanges();
         tx.Commit();
         return number;

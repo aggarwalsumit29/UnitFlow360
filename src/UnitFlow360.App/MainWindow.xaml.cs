@@ -210,6 +210,18 @@ public partial class MainWindow : Window
 
     private void RefreshDispatches_Click(object sender, RoutedEventArgs e) => LoadDispatches();
 
+    private void NewDispatch_Click(object sender, RoutedEventArgs e)
+    {
+        var editor = new DispatchEditorWindow { Owner = this };
+        if (editor.ShowDialog() == true)
+        {
+            LoadDispatches();
+            LoadInventory();
+            LoadSalesOrders();
+            LoadItemLedger();
+        }
+    }
+
     private void ExportDispatches_Click(object sender, RoutedEventArgs e)
     {
         var rows = _dispatchService.GetRegister();
