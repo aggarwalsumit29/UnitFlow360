@@ -131,6 +131,28 @@ public sealed class DispatchService
                 x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity :
                 x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
             if (qty > onHand) throw new InvalidOperationException("Dispatch quantity exceeds physical stock on hand.");
+
+            // Preserve quantities committed to every other confirmed/partially dispatched order.
+            // The current order may consume its own reservation, but must not take another
+            // customer's reserved stock even when physical on-hand is sufficient.
+            var currentOrderLineIds = order.Lines.Select(x => x.Id).ToList();
+            var otherOrderLines = db.SalesOrderLines.AsNoTracking()
+                .Where(x => x.ItemId == itemId
+                    && !currentOrderLineIds.Contains(x.Id)
+                    && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
+                .Select(x => new { x.Id, x.Quantity }).ToList();
+            var otherLineIds = otherOrderLines.Select(x => x.Id).ToList();
+            var otherDispatched = db.DispatchLines.AsNoTracking()
+                .Where(x => otherLineIds.Contains(x.SalesOrderLineId))
+                .GroupBy(x => x.SalesOrderLineId)
+                .Select(g => new { Id = g.Key, Quantity = g.Sum(line => line.Quantity) })
+                .ToDictionary(x => x.Id, x => x.Quantity);
+            var reservedForOthers = otherOrderLines.Sum(x =>
+                Math.Max(0m, x.Quantity - otherDispatched.GetValueOrDefault(x.Id)));
+            var availableToThisOrder = onHand - reservedForOthers;
+            if (qty > availableToThisOrder)
+                throw new InvalidOperationException(
+                    $"Dispatch would consume stock reserved for another customer. Available after other orders' reservations: {Math.Max(0m, availableToThisOrder):0.###}; requested: {qty:0.###}.");
         }
         var allOrderLineIds = order.Lines.Select(x => x.Id).ToList();
         var totalDispatched = db.DispatchLines.Where(x => allOrderLineIds.Contains(x.SalesOrderLineId))
