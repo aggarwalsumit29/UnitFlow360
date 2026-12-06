@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private int? _selectedCategoryId;
     private readonly SalesOrderService _salesOrderService = new();
     private readonly DispatchService _dispatchService = new();
+    private readonly DashboardService _dashboardService = new();
 
     public MainWindow()
     {
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
         LoadSalesOrders();
         LoadPartyOrderHistory();
         LoadPendingAgeing();
+        LoadDashboard();
         LoadDispatches();
     }
 
@@ -266,6 +268,56 @@ public partial class MainWindow : Window
                 x.LineCount.ToString(CultureInfo.InvariantCulture), x.OrderedQuantity.ToString("0.###", CultureInfo.InvariantCulture),
                 x.DispatchedQuantity.ToString("0.###", CultureInfo.InvariantCulture), x.PendingQuantity.ToString("0.###", CultureInfo.InvariantCulture) }));
         SaveCsv(csv, "UnitFlow360-Pending-Order-Ageing");
+    }
+    private void LoadDashboard()
+    {
+        if (DashboardPendingOrdersGrid is null) return;
+        var overview = _dashboardService.GetOverview();
+        var m = overview.Metrics;
+        DashActiveItems.Text = m.ActiveItems.ToString("N0", CultureInfo.InvariantCulture);
+        DashOutOfStock.Text = m.OutOfStockItems.ToString("N0", CultureInfo.InvariantCulture);
+        DashReorder.Text = m.ReorderItems.ToString("N0", CultureInfo.InvariantCulture);
+        DashCustomers.Text = m.ActiveCustomers.ToString("N0", CultureInfo.InvariantCulture);
+        DashSuppliers.Text = m.ActiveSuppliers.ToString("N0", CultureInfo.InvariantCulture);
+        DashDraftOrders.Text = m.DraftOrders.ToString("N0", CultureInfo.InvariantCulture);
+        DashOpenOrders.Text = m.OpenOrders.ToString("N0", CultureInfo.InvariantCulture);
+        DashPartialOrders.Text = m.PartiallyDispatchedOrders.ToString("N0", CultureInfo.InvariantCulture);
+        DashOverdueOrders.Text = m.OverdueOrders.ToString("N0", CultureInfo.InvariantCulture);
+        DashAgeingOrders.Text = m.OrdersOlderThan15Days.ToString("N0", CultureInfo.InvariantCulture);
+        DashMonthlyDispatches.Text = m.DispatchesThisMonth.ToString("N0", CultureInfo.InvariantCulture);
+        DashMonthlyDispatchLines.Text = m.DispatchLinesThisMonth.ToString("N0", CultureInfo.InvariantCulture);
+        DashboardPendingOrdersGrid.ItemsSource = overview.PendingOrders;
+        DashboardPartyAgeingGrid.ItemsSource = overview.PartyAgeing;
+    }
+
+    private void RefreshDashboard_Click(object sender, RoutedEventArgs e)
+    {
+        LoadDashboard();
+        LoadInventory();
+        LoadSalesOrders();
+        LoadDispatches();
+    }
+
+    private void ExportDashboardPending_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _dashboardService.GetOverview().PendingOrders;
+        var csv = CsvExportService.ToCsv(
+            new[] { "Order No.", "Order Date", "Party Code", "Party Name", "Status", "Pending Lines", "Age Days", "Required By" },
+            rows.Select(x => new[] { x.OrderNumber, x.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.PartyCode, x.PartyName, x.Status, x.PendingLines.ToString(CultureInfo.InvariantCulture),
+                x.AgeDays.ToString(CultureInfo.InvariantCulture), x.RequiredByDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "" }));
+        SaveCsv(csv, "UnitFlow360-Dashboard-Pending-Orders");
+    }
+
+    private void ExportDashboardParties_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _dashboardService.GetOverview().PartyAgeing;
+        var csv = CsvExportService.ToCsv(
+            new[] { "Party Code", "Party Name", "Open Orders", "Pending Lines", "Oldest Order Date", "Oldest Age Days" },
+            rows.Select(x => new[] { x.PartyCode, x.PartyName, x.OpenOrders.ToString(CultureInfo.InvariantCulture),
+                x.PendingLines.ToString(CultureInfo.InvariantCulture), x.OldestOrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.OldestAgeDays.ToString(CultureInfo.InvariantCulture) }));
+        SaveCsv(csv, "UnitFlow360-Dashboard-Customer-Summary");
     }
     private void LoadDispatches()
     {
