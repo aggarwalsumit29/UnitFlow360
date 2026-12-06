@@ -6,7 +6,9 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record DispatchableOrderRow(string OrderNumber, DateTime OrderDate, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity);
 public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, string ItemCode, string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal Pending, decimal UnitPrice);
-public sealed record DispatchPrintDetails(string DispatchNumber,DateTime DispatchDate,string Party,string Transporter,string Vehicle,string LrNumber,string Notes,IReadOnlyList<DispatchPrintLine> Lines);\npublic sealed record DispatchPrintLine(string ItemCode,string ItemName,string Unit,decimal Quantity,string OrderNumber);\npublic sealed record DispatchOrderHistoryRow(string DispatchNumber, DateTime DispatchDate, string ItemCode, string ItemName, decimal Quantity, decimal OrderedQuantity, decimal RemainingQuantity);
+public sealed record DispatchPrintDetails(string DispatchNumber,DateTime DispatchDate,string Party,string Transporter,string Vehicle,string LrNumber,string Notes,IReadOnlyList<DispatchPrintLine> Lines);
+public sealed record DispatchPrintLine(string ItemCode,string ItemName,string Unit,decimal Quantity,string OrderNumber);
+public sealed record DispatchOrderHistoryRow(string DispatchNumber, DateTime DispatchDate, string ItemCode, string ItemName, decimal Quantity, decimal OrderedQuantity, decimal RemainingQuantity);
 public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
 

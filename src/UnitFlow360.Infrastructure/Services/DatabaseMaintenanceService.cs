@@ -37,7 +37,8 @@ public sealed class DatabaseMaintenanceService
    throw;
   }
  }
-\n public DatabaseIntegrityResult CheckCurrentDatabase()=>CheckIntegrity(DatabaseBootstrapper.GetDatabasePath());
+
+ public DatabaseIntegrityResult CheckCurrentDatabase()=>CheckIntegrity(DatabaseBootstrapper.GetDatabasePath());
  public DatabaseIntegrityResult CheckIntegrity(string path)
  {
   if(string.IsNullOrWhiteSpace(path)||!File.Exists(path)) throw new FileNotFoundException("Database or backup file not found.",path);
