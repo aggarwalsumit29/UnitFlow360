@@ -72,6 +72,8 @@ public sealed class SalesOrderService
 
         db.SalesOrders.Add(order);
         db.SaveChanges();
+        db.AuditEntries.Add(new AuditEntry { Action = "Created", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = $"Party {party.Code}; {order.Lines.Count} lines" });
+        db.SaveChanges();
         transaction.Commit();
         return order.OrderNumber;
     }
@@ -97,6 +99,7 @@ public sealed class SalesOrderService
         order.Status = "Confirmed";
         order.ConfirmedAtUtc = DateTime.UtcNow;
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.AuditEntries.Add(new AuditEntry { Action = "Confirmed", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = "Inventory reserved" });
         db.SaveChanges();
     }
 
@@ -194,6 +197,7 @@ public sealed class SalesOrderService
         order.RequiredByDate = requiredByDate?.Date;
         order.Notes = Clean(notes);
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.AuditEntries.Add(new AuditEntry { Action = "Updated", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = "Draft order edited" });
         db.SaveChanges();
         transaction.Commit();
     }
@@ -213,6 +217,7 @@ public sealed class SalesOrderService
             order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? "Cancellation: " + cleanReason
                 : order.Notes + Environment.NewLine + "Cancellation: " + cleanReason;
         order.UpdatedAtUtc = DateTime.UtcNow;
+        db.AuditEntries.Add(new AuditEntry { Action = "Cancelled", EntityType = "SalesOrder", EntityKey = order.OrderNumber, Details = cleanReason ?? "No reason supplied" });
         db.SaveChanges();
     }
 
@@ -252,10 +257,16 @@ public sealed class SalesOrderService
         var onHand = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
-        var reserved = db.SalesOrderLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && x.SalesOrder!.Status == "Confirmed")
-            .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
-            .ToDictionary(x => x.ItemId, x => x.Quantity);
+        var otherLines = db.SalesOrderLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id
+                && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
+            .Select(x => new { x.Id, x.ItemId, x.Quantity }).ToList();
+        var otherIds = otherLines.Select(x => x.Id).ToList();
+        var alreadyDispatched = db.DispatchLines.AsNoTracking().Where(x => otherIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        var reserved = otherLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => Math.Max(0m, x.Quantity - alreadyDispatched.GetValueOrDefault(x.Id))));
         foreach (var (itemId, quantity) in quantities)
         {
             var available = onHand.GetValueOrDefault(itemId) - reserved.GetValueOrDefault(itemId);

@@ -1,5 +1,4 @@
 namespace UnitFlow360.Core.Entities;
-
 public sealed class Item
 {
     public int Id { get; set; }
@@ -11,6 +10,7 @@ public sealed class Item
     public string UnitOfMeasure { get; set; } = "Nos";
     public decimal ReorderLevel { get; set; }
     public decimal TargetStockLevel { get; set; }
+    public int? PreferredSupplierId { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
