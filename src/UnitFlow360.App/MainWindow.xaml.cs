@@ -34,6 +34,15 @@ public partial class MainWindow : Window
         LoadDispatches();
     }
 
+    private void OpenProcurement_Click(object sender, RoutedEventArgs e)
+    {
+        if (new ProcurementWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadDashboard();
+        }
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;
