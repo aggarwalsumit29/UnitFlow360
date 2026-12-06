@@ -234,6 +234,7 @@ public sealed class DispatchService
             ?? throw new InvalidOperationException("Customer not found.");
         var ids = requests.Select(x => x.SalesOrderLineId).ToList();
         var sourceLines = db.SalesOrderLines.Include(x => x.SalesOrder)
+            .ThenInclude(x => x!.Lines)
             .Where(x => ids.Contains(x.Id)).ToList();
         if (sourceLines.Count != ids.Count || sourceLines.Any(x => x.SalesOrder!.PartyId != partyId
             || x.SalesOrder.Status is not ("Confirmed" or "PartiallyDispatched")))
