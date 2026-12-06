@@ -7,6 +7,7 @@ namespace UnitFlow360.Infrastructure.Services;
 public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
+public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
 
 public sealed class SalesOrderService
 {
@@ -147,6 +148,28 @@ public sealed class SalesOrderService
     }
 
 
+    public IReadOnlyList<PartyOrderHistoryRow> GetPartyOrderHistory(int partyId)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.PartyId == partyId)
+            .OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).ToList();
+        var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => lineIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId)
+            .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.LineId, x => x.Quantity);
+        return orders.Select(order =>
+        {
+            var ordered = order.Lines.Sum(line => line.Quantity);
+            var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
+            var gross = order.Lines.Sum(line => line.Quantity * line.UnitPrice);
+            var discount = order.Lines.Sum(line => line.Quantity * line.UnitPrice * line.DiscountPercent / 100m);
+            return new PartyOrderHistoryRow(order.OrderNumber, order.OrderDate, order.RequiredByDate,
+                order.Status, order.Lines.Count, ordered, sent, Math.Max(0m, ordered - sent),
+                decimal.Round(gross - discount, 2));
+        }).ToList();
+    }
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
