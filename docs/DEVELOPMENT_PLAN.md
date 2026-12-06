@@ -47,12 +47,15 @@
 
 ## Milestone 4 — Procurement
 
-- Purchase requests and supplier quotations.
-- Quotation comparison.
-- Purchase orders.
-- Partial goods receipts.
-- Rejected goods and supplier returns.
-- Purchase history and pending purchase orders.
+- [x] Purchase order register and draft purchase order entry.
+- [ ] Purchase requests and supplier quotations.
+- [ ] Quotation comparison.
+- [x] Confirmed purchase orders with supplier and item snapshots.
+- [x] Partial goods receipts with accepted/rejected quantities.
+- [x] Accepted goods post stock receipts in the same database transaction as the GRN.
+- [ ] Supplier returns and replacement tracking.
+- [x] Purchase history, pending quantities, and purchase order CSV export.
+- [x] Goods receipt register and CSV export.
 
 **Acceptance:** partial receipts update outstanding purchase quantities correctly.
 
