@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         LoadItemLedger();
         LoadSalesOrders();
         LoadPartyOrderHistory();
+        LoadPendingAgeing();
         LoadDispatches();
     }
 
@@ -243,6 +244,28 @@ public partial class MainWindow : Window
                 x.DispatchedQuantity.ToString("0.###", CultureInfo.InvariantCulture), x.PendingQuantity.ToString("0.###", CultureInfo.InvariantCulture),
                 x.NetAmount.ToString("0.00", CultureInfo.InvariantCulture) }));
         SaveCsv(csv, "UnitFlow360-" + party.Code + "-Order-History");
+    }
+    private void LoadPendingAgeing()
+    {
+        if (PendingAgeingGrid is null) return;
+        var rows = _salesOrderService.GetPendingOrdersAtLeastDaysOld(15);
+        PendingAgeingGrid.ItemsSource = rows;
+        if (PendingAgeingSummaryText is not null)
+            PendingAgeingSummaryText.Text = $"Orders awaiting completion: {rows.Count}    Customers: {rows.Select(x => x.PartyCode).Distinct().Count()}    Pending quantity: {rows.Sum(x => x.PendingQuantity):0.###}";
+    }
+
+    private void RefreshPendingAgeing_Click(object sender, RoutedEventArgs e) => LoadPendingAgeing();
+
+    private void ExportPendingAgeing_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _salesOrderService.GetPendingOrdersAtLeastDaysOld(15);
+        var csv = CsvExportService.ToCsv(
+            new[] { "Order No.", "Order Date", "Age Days", "Party Code", "Party Name", "Status", "Lines", "Ordered Qty", "Dispatched Qty", "Pending Qty" },
+            rows.Select(x => new[] { x.OrderNumber, x.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.AgeDays.ToString(CultureInfo.InvariantCulture), x.PartyCode, x.PartyName, x.Status,
+                x.LineCount.ToString(CultureInfo.InvariantCulture), x.OrderedQuantity.ToString("0.###", CultureInfo.InvariantCulture),
+                x.DispatchedQuantity.ToString("0.###", CultureInfo.InvariantCulture), x.PendingQuantity.ToString("0.###", CultureInfo.InvariantCulture) }));
+        SaveCsv(csv, "UnitFlow360-Pending-Order-Ageing");
     }
     private void LoadDispatches()
     {
