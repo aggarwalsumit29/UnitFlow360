@@ -8,7 +8,7 @@ public sealed record DashboardMetricsRow(
     int ActiveCustomers, int ActiveSuppliers,
     int DraftOrders, int OpenOrders, int PartiallyDispatchedOrders,
     int OverdueOrders, int OrdersOlderThan15Days,
-    int DispatchesThisMonth, decimal DispatchQuantityThisMonth);
+    int DispatchesThisMonth, int DispatchLinesThisMonth);
 
 public sealed record DashboardPendingOrderRow(
     string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName,
@@ -70,7 +70,7 @@ public sealed class DashboardService
             openOrders.Count(x => x.RequiredByDate.HasValue && x.RequiredByDate.Value.Date < today),
             openOrders.Count(x => x.AgeDays >= 15),
             dispatches.Count,
-            dispatches.SelectMany(x => x.Lines).Sum(x => x.Quantity));
+            dispatches.SelectMany(x => x.Lines).Count());
 
         return (metrics, openOrders, partyAgeing);
     }
