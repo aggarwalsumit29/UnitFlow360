@@ -6,6 +6,7 @@ public sealed class GoodsReceipt
     public string ReceiptNumber { get; set; } = string.Empty;
     public DateTime ReceiptDate { get; set; } = DateTime.Today;
     public int PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
     public string PurchaseOrderNumberSnapshot { get; set; } = string.Empty;
     public int SupplierId { get; set; }
     public string SupplierNameSnapshot { get; set; } = string.Empty;
