@@ -346,6 +346,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         {
             b.HasOne("UnitFlow360.Core.Entities.PurchaseRequest", null).WithMany().HasForeignKey("PurchaseRequestId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.Supplier", null).WithMany().HasForeignKey("SupplierId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasMany("UnitFlow360.Core.Entities.SupplierQuotationLine", "Lines").WithOne("SupplierQuotation").HasForeignKey("SupplierQuotationId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("Lines");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierQuotationLine", b =>
