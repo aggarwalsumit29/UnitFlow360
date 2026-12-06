@@ -129,7 +129,7 @@ public sealed class PurchaseWorkflowService
   if(movement is not null) {
    foreach(var l in movement.Lines) {
     var used=db.StockMovementLines.Where(x=>x.ItemId==l.ItemId).Where(x=>x.StockMovement!.MovementDate>grn.ReceiptDate || (x.StockMovement.MovementDate==grn.ReceiptDate&&x.StockMovement.Id>movement.Id))
-     .Any(x=>x.StockMovement!.MovementType is "Issue" or "AdjustmentOut");
+     .Any(x=>(x.StockMovement!.MovementType == "Issue" || x.StockMovement.MovementType == "AdjustmentOut"));
     if(used) throw new InvalidOperationException("Receipt cannot be reversed because later stock issues exist for one or more received items.");
    }
    var revNo=NextNumber(db.StockMovements.Select(x=>x.DocumentNumber).ToList(),"RV",DateTime.Today);
