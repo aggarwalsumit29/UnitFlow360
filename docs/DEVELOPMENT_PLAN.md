@@ -96,7 +96,9 @@
 - Inventory and stock-ledger reports.
 - [x] Customer-wise order history showing order date, status, line count, ordered quantity, dispatched quantity, pending quantity and net amount.
 - [x] Export customer-wise order history to CSV.
-- Pending-order ageing dashboard and oldest outstanding order tracking.
+- [x] Pending-order ageing register for confirmed and partially dispatched orders at least 15 days old, oldest first.
+- [x] Display outstanding quantities and export the ageing report to CSV.
+- Dashboard roll-up of pending parties and oldest outstanding order.
 - Dispatch and purchase registers.
 - PDF/Excel export and printing.
 - Dashboard indicators.
