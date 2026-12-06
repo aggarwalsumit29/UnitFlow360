@@ -98,7 +98,7 @@
 - [x] Export customer-wise order history to CSV.
 - [x] Pending-order ageing register for confirmed and partially dispatched orders at least 15 days old, oldest first.
 - [x] Display outstanding quantities and export the ageing report to CSV.
-- Dashboard roll-up of pending parties and oldest outstanding order.
+- [x] Dashboard roll-up of pending parties and oldest outstanding order, with refresh and CSV exports.
 - Dispatch and purchase registers.
 - PDF/Excel export and printing.
 - Dashboard indicators.
