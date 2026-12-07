@@ -370,11 +370,11 @@ public sealed class SalesOrderService
         if (order.Status == "Cancelled") throw new InvalidOperationException("This order is already cancelled.");
         if (order.Status is not ("Draft" or "Confirmed" or "PartiallyDispatched"))
             throw new InvalidOperationException("Only draft, confirmed, or partially dispatched orders can be cancelled. A fully dispatched order cannot be cancelled.");
+        var cleanReason = NormalizeCancellationReason(reason);
         order.Status = "Cancelled";
-        var cleanReason = Clean(reason);
-        if (cleanReason is not null)
-            order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? "Cancellation: " + cleanReason
-                : order.Notes + Environment.NewLine + "Cancellation: " + cleanReason;
+        var cancellationNote = "Cancellation: " + cleanReason;
+        order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? cancellationNote
+            : order.Notes + Environment.NewLine + cancellationNote;
         order.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
     }
@@ -425,6 +425,16 @@ public sealed class SalesOrderService
             if (quantity > available)
                 throw new InvalidOperationException($"Insufficient available stock for item ID {itemId}. Available: {available:0.###}; order quantity: {quantity:0.###}.");
         }
+    }
+
+    public static string NormalizeCancellationReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new InvalidOperationException("Enter a cancellation reason.");
+        var value = reason.Trim();
+        if (value.Length > 300)
+            throw new InvalidOperationException("Cancellation reason cannot exceed 300 characters.");
+        return value;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
