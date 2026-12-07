@@ -124,7 +124,7 @@ public sealed class SalesOrderService
         var discount = lines.Sum(x => x.Quantity * x.UnitPrice * x.DiscountPercent / 100m);
         var today = DateTime.Today;
         var due = order.RequiredByDate?.Date;
-        var overdue = order.Status == "Confirmed" && due.HasValue && due.Value < today;
+        var overdue = order.Status is "Confirmed" or "PartiallyDispatched" && due.HasValue && due.Value < today;
         var daysToDue = due.HasValue ? (due.Value - today).Days : 0;
         return new SalesOrderSummaryRow(order.Id, order.OrderNumber, order.OrderDate, order.RequiredByDate,
             order.PartyCodeSnapshot, order.PartyNameSnapshot, order.Status, lines.Count, lines.Sum(x => x.Quantity),
