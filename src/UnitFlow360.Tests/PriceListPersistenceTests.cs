@@ -38,7 +38,7 @@ public sealed class PriceListPersistenceTests
             var retail = await verify.PriceListEntries.SingleAsync(x => x.PriceListName == "Retail");
             Assert.Equal(125.50m, retail.UnitPrice);
             Assert.Equal(2, await verify.PriceListEntries.CountAsync());
-            verify.PriceListEntries.Add(new PriceListEntry { PriceListName = "Retail", ItemId = itemId, UnitPrice = 120m });
+            verify.PriceListEntries.Add(new PriceListEntry { PriceListName = "retail", ItemId = itemId, UnitPrice = 120m });
             await Assert.ThrowsAsync<DbUpdateException>(() => verify.SaveChangesAsync());
         }
     }
