@@ -25,6 +25,20 @@ public sealed class CsvExportServiceTests
         Assert.Equal("Name,Notes\r\n\"Steel, Rod\",\"Said \"\"use, carefully\"\"\r\nchecked\"\r\n", csv);
     }
 
+    [Theory]
+    [InlineData("=HYPERLINK(\"https://example.com\")", "'=HYPERLINK(\"https://example.com\")")]
+    [InlineData("+SUM(1,2)", "'+SUM(1,2)")]
+    [InlineData("-1+2", "'-1+2")]
+    [InlineData("@SUM(1,2)", "'@SUM(1,2)")]
+    [InlineData("  =1+1", "'  =1+1")]
+    public void Csv_export_neutralizes_spreadsheet_formulas(string input, string expected)
+    {
+        var csv = CsvExportService.ToCsv(new[] { "Value" },
+            new[] { new string?[] { input } });
+
+        Assert.Equal("Value\\r\\n" + expected + "\\r\\n", csv.Replace("\\r\\n", "\r\n"));
+    }
+
     [Fact]
     public void Csv_export_handles_null_values_as_empty_cells()
     {
