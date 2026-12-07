@@ -15,16 +15,21 @@ public partial class ProcurementWindow : Window
         InitializeComponent();
         LoadPurchaseOrders();
         LoadGoodsReceipts();
+        LoadPurchaseRequests();
     }
 
     private string SelectedStatus => (StatusBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
-    private string? SelectedOrderNumber => (PurchaseOrdersGrid.SelectedItem as PurchaseOrderRegisterRow)?.OrderNumber;\n    private string? SelectedRequestNumber => (PurchaseRequestsGrid.SelectedItem as PurchaseRequestRegisterRow)?.RequestNumber;
+    private string? SelectedOrderNumber => (PurchaseOrdersGrid.SelectedItem as PurchaseOrderRegisterRow)?.OrderNumber;
+    private string? SelectedRequestNumber => (PurchaseRequestsGrid.SelectedItem as PurchaseRequestRegisterRow)?.RequestNumber;
 
     private void LoadPurchaseOrders() => PurchaseOrdersGrid.ItemsSource = _service.GetPurchaseOrders(SearchBox.Text, SelectedStatus);
-    private void LoadGoodsReceipts() => GoodsReceiptsGrid.ItemsSource = _service.GetGoodsReceipts(ReceiptSearchBox.Text);\n    private void LoadPurchaseRequests() => PurchaseRequestsGrid.ItemsSource = _service.GetPurchaseRequests(RequestSearchBox.Text, (RequestStatusBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All");
+    private void LoadGoodsReceipts() => GoodsReceiptsGrid.ItemsSource = _service.GetGoodsReceipts(ReceiptSearchBox.Text);
+    private void LoadPurchaseRequests() => PurchaseRequestsGrid.ItemsSource = _service.GetPurchaseRequests(RequestSearchBox.Text, (RequestStatusBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All");
     private void Search_TextChanged(object sender, TextChangedEventArgs e) { if (PurchaseOrdersGrid is not null) LoadPurchaseOrders(); }
     private void Status_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (PurchaseOrdersGrid is not null) LoadPurchaseOrders(); }
-    private void ReceiptSearch_TextChanged(object sender, TextChangedEventArgs e) { if (GoodsReceiptsGrid is not null) LoadGoodsReceipts(); }\n    private void RequestSearch_TextChanged(object sender, TextChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }\n    private void RequestStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }
+    private void ReceiptSearch_TextChanged(object sender, TextChangedEventArgs e) { if (GoodsReceiptsGrid is not null) LoadGoodsReceipts(); }
+    private void RequestSearch_TextChanged(object sender, TextChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }
+    private void RequestStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) { LoadPurchaseOrders(); LoadGoodsReceipts(); LoadPurchaseRequests(); }
 
