@@ -6,6 +6,19 @@ namespace UnitFlow360.Tests;
 
 public sealed class SalesOrderLifecycleTests
 {
+    [Theory]
+    [InlineData("Confirmed", false, true)]
+    [InlineData("Confirmed", true, false)]
+    [InlineData("PartiallyDispatched", false, false)]
+    [InlineData("Dispatched", false, false)]
+    [InlineData("Draft", false, false)]
+    [InlineData("Cancelled", false, false)]
+    public void Only_confirmed_orders_without_dispatch_history_can_be_amended(
+        string status, bool hasDispatches, bool expected)
+    {
+        Assert.Equal(expected, SalesOrderService.IsConfirmedOrderAmendable(status, hasDispatches));
+    }
+
     [Fact]
     public void Summary_calculates_gross_discount_net_and_quantity()
     {
