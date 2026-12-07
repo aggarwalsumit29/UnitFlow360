@@ -17,7 +17,7 @@ public partial class AddCustomerPriceListEntries : Migration
             columns: table => new
             {
                 Id = table.Column<int>(type: "INTEGER", nullable: false).Annotation("Sqlite:Autoincrement", true),
-                PriceListName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                PriceListName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false, collation: "NOCASE"),
                 ItemId = table.Column<int>(type: "INTEGER", nullable: false),
                 UnitPrice = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
                 CreatedAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false),
