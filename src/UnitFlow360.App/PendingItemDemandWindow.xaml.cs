@@ -20,7 +20,7 @@ public partial class PendingItemDemandWindow : Window
     {
         var rows = _service.GetPendingItemDemand(SearchBox?.Text);
         DemandGrid.ItemsSource = rows;
-        SummaryText.Text = $"Items with pending demand: {rows.Count}    Total pending quantity: {rows.Sum(x => x.PendingQuantity):0.###}";
+        SummaryText.Text = $"Items with pending demand: {rows.Count}";
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e) => LoadRows();
