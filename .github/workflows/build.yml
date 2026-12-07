@@ -1,4 +1,6 @@
-name: Build UnitFlow360
+name: UnitFlow360 CI
+
+run-name: UnitFlow360 | PR #${{ github.event.pull_request.number || 'main' }} | Run #${{ github.run_number }}
 
 on:
   push:
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   build:
+    name: Restore, Build, Test & Package (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Check out proposed commit
