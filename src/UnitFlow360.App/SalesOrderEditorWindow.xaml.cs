@@ -25,15 +25,17 @@ public partial class SalesOrderEditorWindow : Window
 {
     private readonly SalesOrderService _service = new();
     private readonly SalesOrder? _existing;
+    private readonly bool _isAmendment;
     private readonly ObservableCollection<SalesOrderEditLine> _lines = new();
     private IReadOnlyList<SalesOrderItemOption> _items = Array.Empty<SalesOrderItemOption>();
     private IReadOnlyList<SalesOrderPartyOption> _parties = Array.Empty<SalesOrderPartyOption>();
 
-    public SalesOrderEditorWindow(SalesOrder? existing = null)
+    public SalesOrderEditorWindow(SalesOrder? existing = null, bool isAmendment = false)
     {
         InitializeComponent();
         _existing = existing;
-        HeadingText.Text = existing is null ? "New Sales Order" : "Edit Draft - " + existing.OrderNumber;
+        _isAmendment = isAmendment;
+        HeadingText.Text = existing is null ? "New Sales Order" : (isAmendment ? "Amend Confirmed Order - " : "Edit Draft - ") + existing.OrderNumber;
         _parties = _service.GetActiveParties();
         _items = _service.GetActiveItems();
         PartyBox.ItemsSource = _parties;
@@ -122,6 +124,7 @@ public partial class SalesOrderEditorWindow : Window
             if (_lines.Count == 0) throw new InvalidOperationException("Add at least one item to the order.");
             var lines = _lines.Select(x => new SalesOrderLine { ItemId = x.ItemId, Quantity = x.Quantity, UnitPrice = x.UnitPrice, DiscountPercent = x.DiscountPercent }).ToList();
             if (_existing is null) _service.CreateDraft(partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
+            else if (_isAmendment) _service.AmendConfirmed(_existing.OrderNumber, partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
             else _service.UpdateDraft(_existing.OrderNumber, partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
             DialogResult = true;
         }
