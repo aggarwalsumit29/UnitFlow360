@@ -82,6 +82,51 @@ public sealed class SalesOrderLifecycleTests
     }
 
     [Fact]
+    public void Pending_item_demand_keeps_different_historical_units_separate()
+    {
+        var order = new SalesOrder { OrderNumber = "SO-UNIT", Status = "Confirmed", Lines = {
+            new SalesOrderLine { Id = 41, ItemId = 9, ItemCodeSnapshot = "IT-9", ItemNameSnapshot = "Material", UnitOfMeasureSnapshot = "Kg", Quantity = 12m },
+            new SalesOrderLine { Id = 42, ItemId = 9, ItemCodeSnapshot = "IT-9", ItemNameSnapshot = "Material", UnitOfMeasureSnapshot = "Nos", Quantity = 5m } } };
+
+        var rows = SalesOrderService.BuildPendingItemDemand(new[] { order }, new Dictionary<int, decimal>());
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(12m, Assert.Single(rows, x => x.Unit == "Kg").PendingQuantity);
+        Assert.Equal(5m, Assert.Single(rows, x => x.Unit == "Nos").PendingQuantity);
+    }
+
+    [Fact]
+    public void Pending_order_ageing_uses_inclusive_15_day_cutoff_and_remaining_quantity()
+    {
+        var today = new DateTime(2026, 12, 7);
+        var aged = new SalesOrder { OrderNumber = "SO-AGED", OrderDate = today.AddDays(-15),
+            PartyCodeSnapshot = "C1", PartyNameSnapshot = "Customer", Status = "PartiallyDispatched", Lines = {
+                new SalesOrderLine { Id = 51, Quantity = 10m } } };
+        var recent = new SalesOrder { OrderNumber = "SO-RECENT", OrderDate = today.AddDays(-14),
+            Status = "Confirmed", Lines = { new SalesOrderLine { Id = 52, Quantity = 4m } } };
+        var completed = new SalesOrder { OrderNumber = "SO-DONE", OrderDate = today.AddDays(-30),
+            Status = "Dispatched", Lines = { new SalesOrderLine { Id = 53, Quantity = 8m } } };
+
+        var rows = SalesOrderService.BuildPendingOrderAgeing(
+            new[] { aged, recent, completed },
+            new Dictionary<int, decimal> { [51] = 6m }, today);
+
+        var row = Assert.Single(rows);
+        Assert.Equal("SO-AGED", row.OrderNumber);
+        Assert.Equal(15, row.AgeDays);
+        Assert.Equal(6m, row.DispatchedQuantity);
+        Assert.Equal(4m, row.PendingQuantity);
+    }
+
+    [Fact]
+    public void Pending_order_ageing_rejects_negative_age_threshold()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SalesOrderService.BuildPendingOrderAgeing(
+                Array.Empty<SalesOrder>(), new Dictionary<int, decimal>(), DateTime.Today, -1));
+    }
+
+    [Fact]
     public void Pending_item_demand_search_matches_item_code_or_name()
     {
         var order = new SalesOrder { OrderNumber = "SO-3", Status = "Confirmed", Lines = {
