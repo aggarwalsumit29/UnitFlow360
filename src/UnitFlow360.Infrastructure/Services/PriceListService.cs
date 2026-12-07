@@ -28,10 +28,25 @@ public sealed class PriceListService
         var name = CleanName(priceListName);
         if (name is null) return Array.Empty<PriceListEntryRow>();
         using var db = DatabaseBootstrapper.CreateDbContext();
-        return db.PriceListEntries.AsNoTracking().Where(x => x.PriceListName == name)
+
+        // Keep filtering, joining and sorting on scalar entity properties so EF Core
+        // can translate the query to SQLite before constructing the row record.
+        return db.PriceListEntries.AsNoTracking()
+            .Where(entry => entry.PriceListName == name)
             .Join(db.Items.AsNoTracking(), entry => entry.ItemId, item => item.Id,
-                (entry, item) => new PriceListEntryRow(entry.Id, item.Id, item.Code, item.Name, item.UnitOfMeasure, entry.UnitPrice))
-            .OrderBy(x => x.ItemCode).ToList();
+                (entry, item) => new
+                {
+                    EntryId = entry.Id,
+                    ItemId = item.Id,
+                    ItemCode = item.Code,
+                    ItemName = item.Name,
+                    Unit = item.UnitOfMeasure,
+                    UnitPrice = entry.UnitPrice
+                })
+            .OrderBy(row => row.ItemCode)
+            .Select(row => new PriceListEntryRow(
+                row.EntryId, row.ItemId, row.ItemCode, row.ItemName, row.Unit, row.UnitPrice))
+            .ToList();
     }
 
     public void SaveEntry(string? priceListName, int itemId, decimal unitPrice)
@@ -46,9 +61,7 @@ public sealed class PriceListService
             throw new InvalidOperationException("Select an active item.");
         var entry = db.PriceListEntries.SingleOrDefault(x => x.PriceListName == name && x.ItemId == itemId);
         if (entry is null)
-        {
             db.PriceListEntries.Add(new PriceListEntry { PriceListName = name, ItemId = itemId, UnitPrice = unitPrice });
-        }
         else
         {
             entry.UnitPrice = unitPrice;
