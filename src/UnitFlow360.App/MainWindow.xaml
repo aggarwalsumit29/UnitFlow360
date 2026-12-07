@@ -263,7 +263,7 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="＋ New Order" Click="NewSalesOrder_Click" Padding="14,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
                             <Button Content="Item Demand Summary" Click="OpenPendingItemDemand_Click" Padding="12,8" Margin="0,0,8,0"/>
-                            <Button Content="Edit Draft" Click="EditSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Edit / Amend Order" Click="EditSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Confirm" Click="ConfirmSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Cancel Order" Click="CancelSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Refresh" Click="RefreshSalesOrders_Click" Padding="12,8" Margin="0,0,8,0"/>
