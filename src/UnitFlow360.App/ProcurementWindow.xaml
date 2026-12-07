@@ -64,6 +64,38 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Purchase Requests" Padding="16,7">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBox x:Name="RequestSearchBox" Width="280" Height="34" Padding="8" VerticalContentAlignment="Center"
+                                 ToolTip="Search request, item or purchase order" TextChanged="RequestSearch_TextChanged"/>
+                        <ComboBox x:Name="RequestStatusBox" Width="150" Height="34" Margin="8,0,0,0"
+                                  SelectionChanged="RequestStatus_SelectionChanged">
+                            <ComboBoxItem Content="All" IsSelected="True"/><ComboBoxItem Content="Draft"/>
+                            <ComboBoxItem Content="Approved"/><ComboBoxItem Content="Converted"/><ComboBoxItem Content="Cancelled"/>
+                        </ComboBox>
+                        <Button Content="＋ New Request" Click="NewPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"
+                                Background="#176B87" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Approve" Click="ApprovePurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
+                        <Button Content="Convert to PO" Click="ConvertPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
+                        <Button Content="Cancel Request" Click="CancelPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
+                    </DockPanel>
+                    <DataGrid x:Name="PurchaseRequestsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                              Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Request No." Binding="{Binding RequestNumber}" Width="150"/>
+                            <DataGridTextColumn Header="Request Date" Binding="{Binding RequestDate, StringFormat=dd-MMM-yyyy}" Width="120"/>
+                            <DataGridTextColumn Header="Required By" Binding="{Binding RequiredByDate, StringFormat=dd-MMM-yyyy}" Width="120"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="70"/>
+                            <DataGridTextColumn Header="Requested Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="130"/>
+                            <DataGridTextColumn Header="Purchase Order" Binding="{Binding PurchaseOrderNumber}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
         </TabControl>
     </Grid>
 </Window>
