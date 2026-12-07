@@ -25,6 +25,13 @@ public sealed class ConsolidatedDispatchLine
 
 public sealed class DispatchService
 {
+    // A consolidated dispatch may consume reservations belonging to the selected customer's
+    // included orders, but it must leave stock reserved for every other open order untouched.
+    public static bool CanDispatchAgainstOtherReservations(
+        decimal onHand, decimal reservedForOtherOrders, decimal dispatchQuantity)
+        => onHand >= 0 && reservedForOtherOrders >= 0 && dispatchQuantity > 0
+            && dispatchQuantity <= Math.Max(0m, onHand - reservedForOtherOrders);
+
     public static List<DispatchLineRequest> ValidateDispatchRequests(IEnumerable<DispatchLineRequest> requestedLines)
     {
         ArgumentNullException.ThrowIfNull(requestedLines);
@@ -257,25 +264,31 @@ public sealed class DispatchService
 
         var quantitiesByItem = requests.GroupBy(x => sourceById[x.SalesOrderLineId].ItemId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var includedOrderIds = sourceLines.Select(x => x.SalesOrderId).Distinct().ToList();
         foreach (var (itemId, dispatchQty) in quantitiesByItem)
         {
             var movements = db.StockMovementLines.AsNoTracking().Where(x => x.ItemId == itemId)
                 .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var onHand = movements.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
-            var openLines = db.SalesOrderLines.AsNoTracking()
-                .Where(x => x.ItemId == itemId
+
+            // Exclude all orders represented in this dispatch: their reservations are the
+            // only commitments this dispatch is allowed to consume.
+            var otherOpenLines = db.SalesOrderLines.AsNoTracking()
+                .Where(x => x.ItemId == itemId && !includedOrderIds.Contains(x.SalesOrderId)
                     && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
                 .Select(x => new { x.Id, x.Quantity }).ToList();
-            var openIds = openLines.Select(x => x.Id).ToList();
-            var dispatchedByLine = db.DispatchLines.AsNoTracking().Where(x => openIds.Contains(x.SalesOrderLineId))
+            var otherIds = otherOpenLines.Select(x => x.Id).ToList();
+            var otherDispatched = db.DispatchLines.AsNoTracking().Where(x => otherIds.Contains(x.SalesOrderLineId))
                 .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
                 .ToDictionary(x => x.Id, x => x.Quantity);
-            var reserved = openLines.Sum(x => Math.Max(0m, x.Quantity - dispatchedByLine.GetValueOrDefault(x.Id)));
-            if (onHand < reserved)
-                throw new InvalidOperationException($"Stock for item ID {itemId} is already below total customer reservations. Review inventory before dispatch.");
-            if (dispatchQty > onHand)
-                throw new InvalidOperationException($"Dispatch quantity exceeds physical stock on hand for item ID {itemId}.");
+            var reservedForOthers = otherOpenLines.Sum(x =>
+                Math.Max(0m, x.Quantity - otherDispatched.GetValueOrDefault(x.Id)));
+
+            if (!CanDispatchAgainstOtherReservations(onHand, reservedForOthers, dispatchQty))
+                throw new InvalidOperationException(
+                    $"Dispatch would consume stock reserved for another customer for item ID {itemId}. " +
+                    $"Available after other orders' reservations: {Math.Max(0m, onHand - reservedForOthers):0.###}; requested: {dispatchQty:0.###}.");
         }
 
         var prefix = $"DSP-{dispatchDate:yyyy}-";
