@@ -301,7 +301,7 @@ public sealed class SalesOrderService
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
         var reserved = db.SalesOrderLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && x.SalesOrder!.Status == "Confirmed")
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
             .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
             .ToDictionary(x => x.ItemId, x => x.Quantity);
         foreach (var (itemId, quantity) in quantities)
