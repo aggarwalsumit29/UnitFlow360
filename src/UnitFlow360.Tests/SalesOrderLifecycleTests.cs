@@ -73,7 +73,7 @@ public sealed class SalesOrderLifecycleTests
         var rows = SalesOrderService.BuildPendingItemDemand(new[] { order1, order2 },
             new Dictionary<int, decimal> { [11] = 6m, [12] = 4m, [21] = 0m });
 
-        var widget = Assert.Single(rows.Where(x => x.ItemId == 5));
+        var widget = Assert.Single(rows, x => x.ItemId == 5);
         Assert.Equal(25m, widget.OrderedQuantity);
         Assert.Equal(6m, widget.DispatchedQuantity);
         Assert.Equal(19m, widget.PendingQuantity);
