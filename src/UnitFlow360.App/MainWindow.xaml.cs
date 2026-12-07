@@ -224,9 +224,20 @@ public partial class MainWindow : Window
     private void CancelSalesOrder_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (MessageBox.Show("Cancel order " + number + "? Any reservation for this order will be released.", "Cancel order", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        try { _salesOrderService.Cancel(number); LoadSalesOrders(); LoadInventory(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to cancel order", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        var reasonDialog = new CancellationReasonWindow(number) { Owner = this };
+        if (reasonDialog.ShowDialog() != true) return;
+        try
+        {
+            _salesOrderService.Cancel(number, reasonDialog.CancellationReason);
+            LoadSalesOrders();
+            LoadInventory();
+            LoadDashboard();
+            LoadPendingAgeing();
+        }
+        catch (Exception ex)
+        {
+            App.ShowRecoverableError(ex, "Unable to cancel the sales order. No changes were committed.");
+        }
     }
 
 
