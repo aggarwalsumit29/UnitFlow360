@@ -17,7 +17,7 @@ public partial class App : Application
         base.OnStartup(e);
 
         // A named mutex prevents a second copy from opening against the same local database.
-        _singleInstanceMutex = new Mutex(true, @"Local\\UnitFlow360.SingleInstance", out var createdNew);
+        _singleInstanceMutex = new Mutex(true, @"Local\UnitFlow360.SingleInstance", out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
         if (!createdNew)
         {
