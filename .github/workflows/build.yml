@@ -30,8 +30,7 @@ jobs:
       - name: Build
         run: dotnet build src/UnitFlow360.slnx --configuration Release --no-restore
 
-      - name: Test (diagnostic; does not block test builds)
-        continue-on-error: true
+      - name: Test (blocking release gate)
         run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
 
       - name: Publish Windows x64 application
