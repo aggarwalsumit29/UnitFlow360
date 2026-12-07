@@ -45,29 +45,12 @@ public sealed class SalesOrderService
             Status = "Draft"
         };
 
-        foreach (var requested in lines)
-        {
-            if (requested.Quantity <= 0)
-                throw new InvalidOperationException("Every order quantity must be greater than zero.");
-            if (requested.UnitPrice < 0)
-                throw new InvalidOperationException("Unit price cannot be negative.");
-            if (requested.DiscountPercent is < 0 or > 100)
-                throw new InvalidOperationException("Line discount must be between 0 and 100 percent.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
 
-            var item = db.Items.SingleOrDefault(x => x.Id == requested.ItemId && x.IsActive)
-                ?? throw new InvalidOperationException("An order line refers to an inactive or missing item.");
-
-            order.Lines.Add(new SalesOrderLine
-            {
-                ItemId = item.Id,
-                ItemCodeSnapshot = item.Code,
-                ItemNameSnapshot = item.Name,
-                UnitOfMeasureSnapshot = item.UnitOfMeasure,
-                Quantity = decimal.Round(requested.Quantity, 3),
-                UnitPrice = decimal.Round(requested.UnitPrice, 2),
-                DiscountPercent = decimal.Round(requested.DiscountPercent, 2)
-            });
-        }
+        var validatedLines = ValidateLines(db, lines);
+        foreach (var line in validatedLines)
+            order.Lines.Add(line);
 
         if (order.Lines.Count == 0)
             throw new InvalidOperationException("Add at least one item to the order.");
