@@ -20,7 +20,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
             b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
             b.Property<int>("ItemId").HasColumnType("INTEGER");
-            b.Property<string>("PriceListName").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("PriceListName").UseCollation("NOCASE").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
             b.Property<decimal>("UnitPrice").HasPrecision(18, 2).HasColumnType("TEXT");
             b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
             b.HasKey("Id");
