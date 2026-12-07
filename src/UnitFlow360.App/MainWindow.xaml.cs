@@ -194,8 +194,18 @@ public partial class MainWindow : Window
         if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         var order = _salesOrderService.GetOrder(number);
         if (order is null) { MessageBox.Show("Order not found.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (order.Status != "Draft") { MessageBox.Show("Only draft orders can be edited. Confirmed orders must be cancelled and recreated if a correction is needed.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (new SalesOrderEditorWindow(order) { Owner = this }.ShowDialog() == true) LoadSalesOrders();
+        var amendConfirmed = order.Status == "Confirmed";
+        if (order.Status != "Draft" && (!amendConfirmed || !_salesOrderService.CanAmendConfirmedOrder(number)))
+        {
+            MessageBox.Show("Draft orders can be edited. A confirmed order can be amended only before any dispatch has been recorded. Partially dispatched and dispatched orders cannot be amended.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (new SalesOrderEditorWindow(order, amendConfirmed) { Owner = this }.ShowDialog() == true)
+        {
+            LoadSalesOrders();
+            LoadInventory();
+            LoadDashboard();
+        }
     }
 
     private void ConfirmSalesOrder_Click(object sender, RoutedEventArgs e)
