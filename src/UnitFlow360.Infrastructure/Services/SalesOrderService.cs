@@ -8,7 +8,8 @@ public sealed record SalesOrderPartyOption(int Id, string Code, string Name, dec
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
-public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);\npublic sealed record PendingItemDemandRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int OpenOrderCount);
+public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);
+public sealed record PendingItemDemandRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int OpenOrderCount);
 
 public sealed class SalesOrderService
 {
@@ -154,6 +155,53 @@ public sealed class SalesOrderService
                 decimal.Round(gross - discount, 2));
         }).ToList();
     }
+
+    public IReadOnlyList<PendingItemDemandRow> GetPendingItemDemand(string? search = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
+            .ToList();
+        var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => lineIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId)
+            .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.LineId, x => x.Quantity);
+        return BuildPendingItemDemand(orders, dispatched, search);
+    }
+
+    public static IReadOnlyList<PendingItemDemandRow> BuildPendingItemDemand(
+        IEnumerable<SalesOrder> orders, IReadOnlyDictionary<int, decimal> dispatched, string? search = null)
+    {
+        ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(dispatched);
+        var lines = orders.SelectMany(order => order.Lines.Select(line => new
+        {
+            OrderNumber = order.OrderNumber,
+            Line = line,
+            Dispatched = dispatched.GetValueOrDefault(line.Id),
+            Pending = Math.Max(0m, line.Quantity - dispatched.GetValueOrDefault(line.Id))
+        }));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            lines = lines.Where(x => x.Line.ItemCodeSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Line.ItemNameSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+        return lines.GroupBy(x => x.Line.ItemId)
+            .Select(group =>
+            {
+                var first = group.First().Line;
+                var pending = group.Sum(x => x.Pending);
+                var openOrders = group.Where(x => x.Pending > 0).Select(x => x.OrderNumber).Distinct().Count();
+                return new PendingItemDemandRow(first.ItemId, first.ItemCodeSnapshot, first.ItemNameSnapshot,
+                    first.UnitOfMeasureSnapshot, group.Sum(x => x.Line.Quantity), group.Sum(x => x.Dispatched),
+                    pending, openOrders);
+            })
+            .Where(x => x.PendingQuantity > 0)
+            .OrderBy(x => x.ItemCode).ToList();
+    }
+
     public IReadOnlyList<PendingOrderAgeingRow> GetPendingOrdersAtLeastDaysOld(int minimumAgeDays = 15)
     {
         if (minimumAgeDays < 0) throw new ArgumentOutOfRangeException(nameof(minimumAgeDays));
