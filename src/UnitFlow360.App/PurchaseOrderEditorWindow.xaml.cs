@@ -9,8 +9,14 @@ namespace UnitFlow360.App;
 
 public sealed record ProcurementSupplierOption(int Id, string DisplayName);
 public sealed record PurchaseItemOption(int Id, string Code, string Name, string Unit, string DisplayName);
-public sealed record PurchaseOrderDraftLine(int ItemId, string ItemCode, string ItemName, string Unit, decimal Quantity, decimal UnitCost)
+public sealed class PurchaseOrderDraftLine(int itemId, string itemCode, string itemName, string unit, decimal quantity, decimal unitCost)
 {
+    public int ItemId { get; } = itemId;
+    public string ItemCode { get; } = itemCode;
+    public string ItemName { get; } = itemName;
+    public string Unit { get; } = unit;
+    public decimal Quantity { get; } = quantity;
+    public decimal UnitCost { get; set; } = unitCost;
     public decimal LineValue => Quantity * UnitCost;
 }
 
