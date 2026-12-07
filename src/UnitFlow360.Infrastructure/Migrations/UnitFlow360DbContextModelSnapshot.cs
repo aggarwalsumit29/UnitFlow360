@@ -15,6 +15,19 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
         modelBuilder.HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PriceListEntry", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("PriceListName").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<decimal>("UnitPrice").HasPrecision(18, 2).HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("ItemId");
+            b.HasIndex("PriceListName", "ItemId").IsUnique();
+            b.ToTable("PriceListEntries");
+        });
         modelBuilder.Entity("UnitFlow360.Core.Entities.ItemCategory", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
