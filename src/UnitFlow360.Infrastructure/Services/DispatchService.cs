@@ -25,6 +25,17 @@ public sealed class ConsolidatedDispatchLine
 
 public sealed class DispatchService
 {
+    public static List<DispatchLineRequest> ValidateDispatchRequests(IEnumerable<DispatchLineRequest> requestedLines)
+    {
+        ArgumentNullException.ThrowIfNull(requestedLines);
+        var lines = requestedLines.ToList();
+        if (lines.Count == 0) throw new InvalidOperationException("Enter at least one dispatch quantity.");
+        if (lines.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
+            throw new InvalidOperationException("Dispatch quantities must be positive and have no more than 3 decimal places.");
+        if (lines.GroupBy(x => x.SalesOrderLineId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("A sales order line can appear only once in a dispatch.");
+        return lines;
+    }
     public IReadOnlyList<DispatchableOrderRow> GetDispatchableOrders(string? search = null)
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
@@ -69,14 +80,8 @@ public sealed class DispatchService
         IEnumerable<DispatchLineRequest> requestedLines, string? transporter = null,
         string? vehicleNumber = null, string? lrNumber = null, string? notes = null)
     {
-        ArgumentNullException.ThrowIfNull(requestedLines);
         if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Select a sales order.");
-        var lines = requestedLines.ToList();
-        if (lines.Count == 0) throw new InvalidOperationException("Enter at least one dispatch quantity.");
-        if (lines.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
-            throw new InvalidOperationException("Dispatch quantities must be positive and have no more than 3 decimal places.");
-        if (lines.GroupBy(x => x.SalesOrderLineId).Any(g => g.Count() > 1))
-            throw new InvalidOperationException("A sales order line can appear only once in a dispatch.");
+        var lines = ValidateDispatchRequests(requestedLines);
 
         using var db = DatabaseBootstrapper.CreateDbContext();
         using var tx = db.Database.BeginTransaction();
@@ -225,13 +230,7 @@ public sealed class DispatchService
         IEnumerable<DispatchLineRequest> requestedLines, string? transporter = null,
         string? vehicleNumber = null, string? lrNumber = null, string? notes = null)
     {
-        ArgumentNullException.ThrowIfNull(requestedLines);
-        var requests = requestedLines.ToList();
-        if (requests.Count == 0) throw new InvalidOperationException("Enter at least one dispatch quantity.");
-        if (requests.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
-            throw new InvalidOperationException("Dispatch quantities must be positive and have no more than 3 decimal places.");
-        if (requests.GroupBy(x => x.SalesOrderLineId).Any(g => g.Count() > 1))
-            throw new InvalidOperationException("A sales order line can appear only once in a dispatch.");
+        var requests = ValidateDispatchRequests(requestedLines);
 
         using var db = DatabaseBootstrapper.CreateDbContext();
         using var tx = db.Database.BeginTransaction();
