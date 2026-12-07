@@ -16,9 +16,6 @@ public partial class App : Application
         try
         {
             DatabaseBootstrapper.InitializeDatabase();
-
-            // Create the main window explicitly so constructor/startup failures are
-            // caught here instead of silently closing before the UI is shown.
             var mainWindow = new MainWindow();
             MainWindow = mainWindow;
             mainWindow.Show();
@@ -32,49 +29,58 @@ public partial class App : Application
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        ShowStartupError(e.Exception);
+        // A UI operation failed. Record full details and keep the main window alive
+        // rather than terminating the entire application for a recoverable action.
+        ShowRecoverableError(e.Exception, "An unexpected error occurred.");
         e.Handled = true;
-        Shutdown(1);
+    }
+
+    public static void ShowRecoverableError(Exception exception, string userMessage)
+    {
+        var logPath = TryWriteExceptionLog(exception, "Recoverable UI error");
+        var message = new StringBuilder(userMessage)
+            .AppendLine()
+            .AppendLine()
+            .AppendLine(exception.GetBaseException().Message);
+
+        if (logPath is not null)
+            message.AppendLine().Append("Technical details saved to: ").Append(logPath);
+        else
+            message.AppendLine().Append("The diagnostic log could not be written.");
+
+        MessageBox.Show(message.ToString(), "UnitFlow360 - Operation not completed",
+            MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private static void ShowStartupError(Exception exception)
     {
-        var logPath = TryWriteStartupLog(exception);
+        var logPath = TryWriteExceptionLog(exception, "Startup failure");
         var message = new StringBuilder()
             .AppendLine("UnitFlow360 could not start.")
             .AppendLine()
             .AppendLine(exception.GetBaseException().Message);
 
         if (logPath is not null)
-        {
             message.AppendLine().Append("Diagnostic log: ").Append(logPath);
-        }
         else
-        {
             message.AppendLine().Append("The diagnostic log could not be written.");
-        }
 
-        MessageBox.Show(
-            message.ToString(),
-            "UnitFlow360 startup error",
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
+        MessageBox.Show(message.ToString(), "UnitFlow360 startup error",
+            MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
-    private static string? TryWriteStartupLog(Exception exception)
+    private static string? TryWriteExceptionLog(Exception exception, string category)
     {
         try
         {
             var directory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "UnitFlow360",
-                "Logs");
+                "UnitFlow360", "Logs");
             Directory.CreateDirectory(directory);
 
-            var path = Path.Combine(directory, "startup.log");
-            File.AppendAllText(
-                path,
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}] Startup failure{Environment.NewLine}{exception}{Environment.NewLine}{new string('-', 80)}{Environment.NewLine}",
+            var path = Path.Combine(directory, "application.log");
+            File.AppendAllText(path,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}] {category}{Environment.NewLine}{exception}{Environment.NewLine}{new string('-', 80)}{Environment.NewLine}",
                 new UTF8Encoding(false));
             return path;
         }
