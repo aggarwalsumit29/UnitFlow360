@@ -61,4 +61,34 @@ public sealed class SalesOrderLifecycleTests
         Assert.True(row.IsOverdue);
         Assert.Equal(-1, row.DaysToDue);
     }
+
+    [Fact]
+    public void Pending_item_demand_rolls_up_open_orders_and_excludes_fully_fulfilled_items()
+    {
+        var order1 = new SalesOrder { OrderNumber = "SO-1", Status = "PartiallyDispatched", Lines = {
+            new SalesOrderLine { Id = 11, ItemId = 5, ItemCodeSnapshot = "IT-5", ItemNameSnapshot = "Widget", UnitOfMeasureSnapshot = "Nos", Quantity = 10m },
+            new SalesOrderLine { Id = 12, ItemId = 8, ItemCodeSnapshot = "IT-8", ItemNameSnapshot = "Bolt", UnitOfMeasureSnapshot = "Nos", Quantity = 4m } } };
+        var order2 = new SalesOrder { OrderNumber = "SO-2", Status = "Confirmed", Lines = {
+            new SalesOrderLine { Id = 21, ItemId = 5, ItemCodeSnapshot = "IT-5", ItemNameSnapshot = "Widget", UnitOfMeasureSnapshot = "Nos", Quantity = 15m } } };
+        var rows = SalesOrderService.BuildPendingItemDemand(new[] { order1, order2 },
+            new Dictionary<int, decimal> { [11] = 6m, [12] = 4m, [21] = 0m });
+
+        var widget = Assert.Single(rows.Where(x => x.ItemId == 5));
+        Assert.Equal(25m, widget.OrderedQuantity);
+        Assert.Equal(6m, widget.DispatchedQuantity);
+        Assert.Equal(19m, widget.PendingQuantity);
+        Assert.Equal(2, widget.OpenOrderCount);
+        Assert.DoesNotContain(rows, x => x.ItemId == 8);
+    }
+
+    [Fact]
+    public void Pending_item_demand_search_matches_item_code_or_name()
+    {
+        var order = new SalesOrder { OrderNumber = "SO-3", Status = "Confirmed", Lines = {
+            new SalesOrderLine { Id = 31, ItemId = 5, ItemCodeSnapshot = "IT-5", ItemNameSnapshot = "Widget", UnitOfMeasureSnapshot = "Nos", Quantity = 3m } } };
+        var rows = SalesOrderService.BuildPendingItemDemand(new[] { order }, new Dictionary<int, decimal>(), "widget");
+        Assert.Single(rows);
+        Assert.Equal(3m, rows[0].PendingQuantity);
+    }
+
 }
