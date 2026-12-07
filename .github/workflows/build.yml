@@ -34,22 +34,16 @@ jobs:
         run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
 
       - name: Publish Windows x64 application
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         run: dotnet publish src/UnitFlow360.App/UnitFlow360.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/UnitFlow360-win-x64
 
       - name: Package Windows build
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         shell: pwsh
         run: Compress-Archive -Path artifacts/UnitFlow360-win-x64/* -DestinationPath artifacts/UnitFlow360-Windows-x64.zip -Force
 
-      - name: Upload Windows build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: UnitFlow360-Windows-x64
-          path: artifacts/UnitFlow360-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Publish downloadable build as GitHub Release
-        if: github.event_name != 'pull_request'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
