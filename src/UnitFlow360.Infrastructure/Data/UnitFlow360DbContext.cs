@@ -16,6 +16,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<StockMovementLine> StockMovementLines => Set<StockMovementLine>();
     public DbSet<DispatchDocument> DispatchDocuments => Set<DispatchDocument>();
     public DbSet<DispatchLine> DispatchLines => Set<DispatchLine>();
+    public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+    public DbSet<PurchaseRequestLine> PurchaseRequestLines => Set<PurchaseRequestLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
@@ -158,6 +160,32 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasIndex(x => x.DispatchDocumentId);
             entity.HasIndex(x => x.SalesOrderLineId);
             entity.HasIndex(x => x.ItemId);
+        });
+
+        modelBuilder.Entity<PurchaseRequest>(entity =>
+        {
+            entity.ToTable("PurchaseRequests");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RequestNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.Property(x => x.PurchaseOrderNumber).HasMaxLength(30);
+            entity.HasIndex(x => x.RequestNumber).IsUnique();
+            entity.HasIndex(x => new { x.Status, x.RequestDate });
+        });
+        modelBuilder.Entity<PurchaseRequestLine>(entity =>
+        {
+            entity.ToTable("PurchaseRequestLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.RequestedQuantity).HasPrecision(18, 3);
+            entity.Property(x => x.Purpose).HasMaxLength(300);
+            entity.HasOne(x => x.PurchaseRequest).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.PurchaseRequestId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.PurchaseRequestId);
         });
 
         modelBuilder.Entity<PurchaseOrder>(entity =>
