@@ -219,7 +219,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
         {
             entity.ToTable("PriceListEntries");
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.PriceListName).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.PriceListName).UseCollation("NOCASE").HasMaxLength(100).IsRequired();
             entity.Property(x => x.UnitPrice).HasPrecision(18, 2);
             entity.HasIndex(x => new { x.PriceListName, x.ItemId }).IsUnique();
             entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
