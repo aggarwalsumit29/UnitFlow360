@@ -37,6 +37,11 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("Name").IsUnique(); b.ToTable("ItemCategories");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PriceListEntry", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
         modelBuilder.Entity("UnitFlow360.Core.Entities.Item", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
