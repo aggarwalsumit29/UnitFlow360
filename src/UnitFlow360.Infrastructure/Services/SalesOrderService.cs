@@ -8,7 +8,7 @@ public sealed record SalesOrderPartyOption(int Id, string Code, string Name, dec
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
-public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);
+public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);\npublic sealed record PendingItemDemandRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int OpenOrderCount);
 
 public sealed class SalesOrderService
 {
