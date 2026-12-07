@@ -26,11 +26,13 @@ public sealed class DispatchRequestValidationTests
     }
 
     [Theory]
-    [InlineData(0m)]
-    [InlineData(-1m)]
-    [InlineData(1.0001m)]
-    public void Dispatch_request_rejects_nonpositive_or_overprecision_quantity(decimal quantity)
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("1.0001")]
+    public void Dispatch_request_rejects_nonpositive_or_overprecision_quantity(string quantityText)
     {
+        var quantity = decimal.Parse(quantityText, System.Globalization.CultureInfo.InvariantCulture);
+
         Assert.Throws<InvalidOperationException>(() =>
             DispatchService.ValidateDispatchRequests(new[] { new DispatchLineRequest(10, quantity) }));
     }
