@@ -271,7 +271,7 @@
                     </DockPanel>
                     <WrapPanel Grid.Row="1" Margin="0,0,0,10">
                         <TextBox x:Name="SalesOrderSearchBox" Width="240" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search order number, party code or party name" TextChanged="SalesOrderSearch_TextChanged" Margin="0,0,8,6"/>
-                        <ComboBox x:Name="SalesOrderStatusFilter" Width="130" Height="34" SelectedIndex="0" SelectionChanged="SalesOrderStatus_SelectionChanged" Margin="0,0,8,6"><ComboBoxItem Content="All"/><ComboBoxItem Content="Draft"/><ComboBoxItem Content="Confirmed"/><ComboBoxItem Content="Cancelled"/></ComboBox>
+                        <ComboBox x:Name="SalesOrderStatusFilter" Width="130" Height="34" SelectedIndex="0" SelectionChanged="SalesOrderStatus_SelectionChanged" Margin="0,0,8,6"><ComboBoxItem Content="All"/><ComboBoxItem Content="Draft"/><ComboBoxItem Content="Confirmed"/><ComboBoxItem Content="PartiallyDispatched"/><ComboBoxItem Content="Dispatched"/><ComboBoxItem Content="Cancelled"/></ComboBox>
                         <DatePicker x:Name="SalesOrderFromDate" Width="140" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
                         <DatePicker x:Name="SalesOrderToDate" Width="140" Height="34" SelectedDateChanged="SalesOrderDate_Changed" Margin="0,0,8,6"/>
                         <Button Content="Clear Dates" Click="ClearSalesOrderDates_Click" Padding="12,6" Margin="0,0,8,6"/>
