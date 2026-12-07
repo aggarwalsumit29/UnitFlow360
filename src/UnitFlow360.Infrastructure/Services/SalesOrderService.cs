@@ -229,6 +229,62 @@ public sealed class SalesOrderService
         transaction.Commit();
     }
 
+    public static bool IsConfirmedOrderAmendable(string status, bool hasDispatches)
+        => status == "Confirmed" && !hasDispatches;
+
+    public bool CanAmendConfirmedOrder(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) return false;
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var order = db.SalesOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim());
+        if (order is null || order.Status != "Confirmed") return false;
+        var lineIds = order.Lines.Select(x => x.Id).ToList();
+        return !db.DispatchLines.Any(x => lineIds.Contains(x.SalesOrderLineId));
+    }
+
+    public void AmendConfirmed(string orderNumber, int partyId, DateTime orderDate,
+        DateTime? requiredByDate, string? notes, IEnumerable<SalesOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (string.IsNullOrWhiteSpace(orderNumber))
+            throw new InvalidOperationException("Order number is required.");
+
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var transaction = db.Database.BeginTransaction();
+        var order = db.SalesOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+            ?? throw new InvalidOperationException("Order not found.");
+
+        var dispatchedLineIds = order.Lines.Select(x => x.Id).ToList();
+        var hasDispatches = db.DispatchLines.Any(x => dispatchedLineIds.Contains(x.SalesOrderLineId));
+        if (!IsConfirmedOrderAmendable(order.Status, hasDispatches))
+            throw new InvalidOperationException("Only confirmed orders with no dispatches can be amended. Orders with any dispatch history must be completed or cancelled.");
+
+        var party = db.Parties.SingleOrDefault(x => x.Id == partyId && x.IsActive)
+            ?? throw new InvalidOperationException("Select an active customer.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
+
+        var requested = ValidateLines(db, lines);
+        foreach (var oldLine in order.Lines.ToList()) db.SalesOrderLines.Remove(oldLine);
+        order.Lines.Clear();
+        foreach (var line in requested) order.Lines.Add(line);
+
+        order.PartyId = party.Id;
+        order.PartyCodeSnapshot = party.Code;
+        order.PartyNameSnapshot = party.Name;
+        order.OrderDate = orderDate.Date;
+        order.RequiredByDate = requiredByDate?.Date;
+        order.Notes = Clean(notes);
+        order.UpdatedAtUtc = DateTime.UtcNow;
+
+        // Re-check stock against other reservations before persisting the amendment.
+        ValidateAvailableStock(db, order);
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
     public void Cancel(string orderNumber, string? reason = null)
     {
         if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Order number is required.");
