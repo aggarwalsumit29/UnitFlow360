@@ -63,7 +63,7 @@ public partial class SalesOrderEditorWindow : Window
 
     private void Party_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (PartyBox.SelectedItem is SalesOrderPartyOption party && _lines.Count == 0)
+        if (PartyBox.SelectedItem is SalesOrderPartyOption party && _existing is null)
             DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
         ApplyPriceListPrice();
     }
