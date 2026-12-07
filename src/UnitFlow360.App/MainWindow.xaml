@@ -261,7 +261,7 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,14">
                         <StackPanel><TextBlock Text="Sales Order Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Create, review, confirm and cancel customer orders. Confirmed orders reserve available inventory." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="＋ New Order" Click="NewSalesOrder_Click" Padding="14,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
+                            <Button Content="＋ New Order" Click="NewSalesOrder_Click" Padding="14,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>\n                            <Button Content="Item Demand Summary" Click="OpenPendingItemDemand_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Edit Draft" Click="EditSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Confirm" Click="ConfirmSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
                             <Button Content="Cancel Order" Click="CancelSalesOrder_Click" Padding="12,8" Margin="0,0,8,0"/>
