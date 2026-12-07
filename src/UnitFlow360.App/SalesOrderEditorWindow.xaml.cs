@@ -36,6 +36,7 @@ public partial class SalesOrderEditorWindow : Window
         _existing = existing;
         _isAmendment = isAmendment;
         HeadingText.Text = existing is null ? "New Sales Order" : (isAmendment ? "Amend Confirmed Order - " : "Edit Draft - ") + existing.OrderNumber;
+        SaveOrderButton.Content = isAmendment ? "Save Amendment" : "Save Draft";
         _parties = _service.GetActiveParties();
         _items = _service.GetActiveItems();
         PartyBox.ItemsSource = _parties;
