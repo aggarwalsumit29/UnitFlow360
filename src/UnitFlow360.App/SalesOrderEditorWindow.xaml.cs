@@ -65,6 +65,17 @@ public partial class SalesOrderEditorWindow : Window
     {
         if (PartyBox.SelectedItem is SalesOrderPartyOption party && _lines.Count == 0)
             DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
+        ApplyPriceListPrice();
+    }
+
+    private void Item_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyPriceListPrice();
+
+    private void ApplyPriceListPrice()
+    {
+        if (_existing is not null || PartyBox.SelectedValue is not int partyId || ItemBox.SelectedValue is not int itemId)
+            return;
+        var price = _service.GetPriceListPrice(partyId, itemId);
+        UnitPriceBox.Text = price?.ToString("0.00", CultureInfo.CurrentCulture) ?? "0";
     }
 
     private void AddLine_Click(object sender, RoutedEventArgs e)
