@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using UnitFlow360.Infrastructure.Data;
@@ -8,9 +9,27 @@ namespace UnitFlow360.App;
 
 public partial class App : Application
 {
+    private static Mutex? _singleInstanceMutex;
+    private static bool _ownsSingleInstanceMutex;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // A named mutex prevents a second copy from opening against the same local database.
+        _singleInstanceMutex = new Mutex(true, @"Local\\UnitFlow360.SingleInstance", out var createdNew);
+        _ownsSingleInstanceMutex = createdNew;
+        if (!createdNew)
+        {
+            MessageBox.Show(
+                "UnitFlow360 is already running. Please use the existing application window.",
+                "UnitFlow360 is already open",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         try
@@ -25,6 +44,19 @@ public partial class App : Application
             ShowStartupError(ex);
             Shutdown(1);
         }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_ownsSingleInstanceMutex && _singleInstanceMutex is not null)
+        {
+            try { _singleInstanceMutex.ReleaseMutex(); }
+            catch (ApplicationException) { /* Mutex ownership already ended. */ }
+        }
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
+        _ownsSingleInstanceMutex = false;
+        base.OnExit(e);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
