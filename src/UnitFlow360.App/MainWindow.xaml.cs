@@ -184,6 +184,11 @@ public partial class MainWindow : Window
 
     private void SalesOrdersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) { }
 
+    private void OpenPendingItemDemand_Click(object sender, RoutedEventArgs e)
+    {
+        new PendingItemDemandWindow { Owner = this }.ShowDialog();
+    }
+
     private void NewSalesOrder_Click(object sender, RoutedEventArgs e)
     {
         if (new SalesOrderEditorWindow { Owner = this }.ShowDialog() == true) LoadSalesOrders();
