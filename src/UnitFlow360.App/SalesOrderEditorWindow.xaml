@@ -36,7 +36,7 @@
             <TextBlock Text="Order items" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
             <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                 <WrapPanel VerticalAlignment="Center">
-                    <ComboBox x:Name="ItemBox" Width="280" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,8,6"/>
+                    <ComboBox x:Name="ItemBox" Width="280" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="Item_SelectionChanged" Margin="0,0,8,6"/>
                     <TextBox x:Name="QuantityBox" Width="90" Height="34" Padding="7" Text="1" ToolTip="Quantity" Margin="0,0,8,6"/>
                     <TextBox x:Name="UnitPriceBox" Width="110" Height="34" Padding="7" Text="0" ToolTip="Unit price" Margin="0,0,8,6"/>
                     <TextBox x:Name="DiscountBox" Width="95" Height="34" Padding="7" Text="0" ToolTip="Discount percent" Margin="0,0,8,6"/>
