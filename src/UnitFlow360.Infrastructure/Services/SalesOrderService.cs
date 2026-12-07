@@ -188,7 +188,8 @@ public sealed class SalesOrderService
             lines = lines.Where(x => x.Line.ItemCodeSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || x.Line.ItemNameSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase));
         }
-        return lines.GroupBy(x => x.Line.ItemId)
+        // Keep different historical units separate; otherwise a changed item unit could mix unlike quantities.
+        return lines.GroupBy(x => new { x.Line.ItemId, x.Line.UnitOfMeasureSnapshot })
             .Select(group =>
             {
                 var first = group.First().Line;
@@ -199,7 +200,7 @@ public sealed class SalesOrderService
                     pending, openOrders);
             })
             .Where(x => x.PendingQuantity > 0)
-            .OrderBy(x => x.ItemCode).ToList();
+            .OrderBy(x => x.ItemCode).ThenBy(x => x.Unit).ToList();
     }
 
     public IReadOnlyList<PendingOrderAgeingRow> GetPendingOrdersAtLeastDaysOld(int minimumAgeDays = 15)
@@ -214,17 +215,32 @@ public sealed class SalesOrderService
             .GroupBy(x => x.SalesOrderLineId)
             .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
             .ToDictionary(x => x.LineId, x => x.Quantity);
-        var cutoff = DateTime.Today.AddDays(-minimumAgeDays);
-        return orders.Select(order =>
-        {
-            var ordered = order.Lines.Sum(line => line.Quantity);
-            var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
-            var pending = Math.Max(0m, ordered - sent);
-            return new PendingOrderAgeingRow(order.OrderNumber, order.OrderDate, order.PartyCodeSnapshot,
-                order.PartyNameSnapshot, order.Status, order.Lines.Count, ordered, sent, pending,
-                Math.Max(0, (DateTime.Today - order.OrderDate.Date).Days));
-        }).Where(x => x.PendingQuantity > 0 && x.OrderDate.Date <= cutoff)
-          .OrderByDescending(x => x.AgeDays).ThenBy(x => x.OrderDate).ToList();
+        return BuildPendingOrderAgeing(orders, dispatched, DateTime.Today, minimumAgeDays);
+    }
+
+    public static IReadOnlyList<PendingOrderAgeingRow> BuildPendingOrderAgeing(
+        IEnumerable<SalesOrder> orders, IReadOnlyDictionary<int, decimal> dispatched,
+        DateTime asOfDate, int minimumAgeDays = 15)
+    {
+        ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(dispatched);
+        if (minimumAgeDays < 0) throw new ArgumentOutOfRangeException(nameof(minimumAgeDays));
+
+        var today = asOfDate.Date;
+        var cutoff = today.AddDays(-minimumAgeDays);
+        return orders
+            .Where(order => order.Status is "Confirmed" or "PartiallyDispatched")
+            .Select(order =>
+            {
+                var ordered = order.Lines.Sum(line => line.Quantity);
+                var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
+                var pending = Math.Max(0m, ordered - sent);
+                return new PendingOrderAgeingRow(order.OrderNumber, order.OrderDate, order.PartyCodeSnapshot,
+                    order.PartyNameSnapshot, order.Status, order.Lines.Count, ordered, sent, pending,
+                    Math.Max(0, (today - order.OrderDate.Date).Days));
+            })
+            .Where(x => x.PendingQuantity > 0 && x.OrderDate.Date <= cutoff)
+            .OrderByDescending(x => x.AgeDays).ThenBy(x => x.OrderDate).ToList();
     }
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {
