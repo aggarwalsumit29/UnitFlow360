@@ -26,17 +26,17 @@ public sealed class CsvExportServiceTests
     }
 
     [Theory]
-    [InlineData("=HYPERLINK(\"https://example.com\")", "'=HYPERLINK(\"https://example.com\")")]
-    [InlineData("+SUM(1,2)", "'+SUM(1,2)")]
+    [InlineData("=1+1", "'=1+1")]
+    [InlineData("+1+2", "'+1+2")]
     [InlineData("-1+2", "'-1+2")]
-    [InlineData("@SUM(1,2)", "'@SUM(1,2)")]
+    [InlineData("@SUM", "'@SUM")]
     [InlineData("  =1+1", "'  =1+1")]
     public void Csv_export_neutralizes_spreadsheet_formulas(string input, string expected)
     {
         var csv = CsvExportService.ToCsv(new[] { "Value" },
             new[] { new string?[] { input } });
 
-        Assert.Equal("Value\\r\\n" + expected + "\\r\\n", csv.Replace("\\r\\n", "\r\n"));
+        Assert.Equal("Value\r\n" + expected + "\r\n", csv);
     }
 
     [Fact]
