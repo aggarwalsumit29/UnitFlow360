@@ -30,6 +30,16 @@ public sealed class SalesOrderLifecycleTests
     }
 
     [Fact]
+    public void Partially_dispatched_order_with_past_required_date_is_overdue()
+    {
+        var order = new SalesOrder { OrderNumber = "SO-4", PartyCodeSnapshot = "C1", PartyNameSnapshot = "Customer",
+            OrderDate = DateTime.Today.AddDays(-20), RequiredByDate = DateTime.Today.AddDays(-2), Status = "PartiallyDispatched" };
+        var row = SalesOrderService.BuildSummary(order);
+        Assert.True(row.IsOverdue);
+        Assert.Equal(-2, row.DaysToDue);
+    }
+
+    [Fact]
     public void Confirmed_order_with_past_required_date_is_overdue()
     {
         var order = new SalesOrder { OrderNumber = "SO-3", PartyCodeSnapshot = "C1", PartyNameSnapshot = "Customer",
