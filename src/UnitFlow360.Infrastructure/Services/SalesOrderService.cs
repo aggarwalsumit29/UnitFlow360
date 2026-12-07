@@ -4,7 +4,7 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
-public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
+public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent, string? PriceListName);
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
@@ -182,7 +182,19 @@ public sealed class SalesOrderService
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
         return db.Parties.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name)
-            .Select(x => new SalesOrderPartyOption(x.Id, x.Code, x.Name, x.DefaultDiscountPercent)).ToList();
+            .Select(x => new SalesOrderPartyOption(x.Id, x.Code, x.Name, x.DefaultDiscountPercent, x.PriceListName)).ToList();
+    }
+
+    public decimal? GetPriceListPrice(int partyId, int itemId)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var priceListName = db.Parties.AsNoTracking()
+            .Where(x => x.Id == partyId && x.IsActive)
+            .Select(x => x.PriceListName).SingleOrDefault();
+        if (string.IsNullOrWhiteSpace(priceListName)) return null;
+        return db.PriceListEntries.AsNoTracking()
+            .Where(x => x.PriceListName == priceListName.Trim() && x.ItemId == itemId)
+            .Select(x => (decimal?)x.UnitPrice).SingleOrDefault();
     }
 
     public IReadOnlyList<SalesOrderItemOption> GetActiveItems()
