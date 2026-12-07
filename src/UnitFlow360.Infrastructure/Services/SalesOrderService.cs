@@ -236,8 +236,8 @@ public sealed class SalesOrderService
         var order = db.SalesOrders.SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Order not found.");
         if (order.Status == "Cancelled") throw new InvalidOperationException("This order is already cancelled.");
-        if (order.Status is not ("Draft" or "Confirmed"))
-            throw new InvalidOperationException("This order cannot be cancelled in its current status.");
+        if (order.Status is not ("Draft" or "Confirmed" or "PartiallyDispatched"))
+            throw new InvalidOperationException("Only draft, confirmed, or partially dispatched orders can be cancelled. A fully dispatched order cannot be cancelled.");
         order.Status = "Cancelled";
         var cleanReason = Clean(reason);
         if (cleanReason is not null)
