@@ -192,12 +192,17 @@ public sealed class DispatchService
             .ToList();
     }
 
-    public IReadOnlyList<ConsolidatedDispatchLine> GetPendingLinesForParty(int partyId)
+    public IReadOnlyList<ConsolidatedDispatchLine> GetPendingLinesForParty(int partyId, string? orderSearch = null)
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
-        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
-            .Where(x => x.PartyId == partyId && (x.Status == "Confirmed" || x.Status == "PartiallyDispatched"))
-            .OrderBy(x => x.OrderDate).ThenBy(x => x.OrderNumber).ToList();
+        var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.PartyId == partyId && (x.Status == "Confirmed" || x.Status == "PartiallyDispatched"));
+        if (!string.IsNullOrWhiteSpace(orderSearch))
+        {
+            var term = orderSearch.Trim().ToLowerInvariant();
+            query = query.Where(x => x.OrderNumber.ToLower().Contains(term));
+        }
+        var orders = query.OrderBy(x => x.OrderDate).ThenBy(x => x.OrderNumber).ToList();
         var ids = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
         var shipped = db.DispatchLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
             .GroupBy(x => x.SalesOrderLineId)
