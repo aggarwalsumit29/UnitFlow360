@@ -5,6 +5,7 @@ public sealed class SupplierQuotation
     public int Id { get; set; }
     public string QuotationNumber { get; set; } = string.Empty;
     public int PurchaseRequestId { get; set; }
+    public PurchaseRequest? PurchaseRequest { get; set; }
     public int SupplierId { get; set; }
     public string SupplierCodeSnapshot { get; set; } = string.Empty;
     public string SupplierNameSnapshot { get; set; } = string.Empty;
