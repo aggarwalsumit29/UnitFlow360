@@ -41,7 +41,7 @@
                         <Button Content="Save Supplier Quotation" Click="SaveQuotation_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0" Margin="0,0,8,0"/>
                         <Button Content="Compare Quotations" Click="Compare_Click" Padding="16,8" Margin="0,0,8,0"/>
                         <Button Content="Select &amp; Create PO" Click="SelectQuotation_Click" Padding="16,8"/>
-                        <DatePicker x:Name="PoDatePicker" SelectedDate="{x:Static sys:DateTime.Today}" Width="130" Height="32" Margin="14,0,8,0"/>
+                        <DatePicker x:Name="PoDatePicker" Width="130" Height="32" Margin="14,0,8,0"/>
                         <TextBlock Text="PO Date" VerticalAlignment="Center" Margin="0,0,12,0"/>
                         <DatePicker x:Name="ExpectedDatePicker" Width="130" Height="32"/>
                         <TextBlock Text="Expected Date" VerticalAlignment="Center" Margin="6,0,0,0"/>
