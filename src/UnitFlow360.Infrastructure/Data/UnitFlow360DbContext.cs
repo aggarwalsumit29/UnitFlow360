@@ -302,6 +302,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
             entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.Property(x => x.Disposition).HasMaxLength(20).IsRequired();
             entity.HasOne(x => x.PartyMaterialReturn).WithMany(x => x.Lines).HasForeignKey(x => x.PartyMaterialReturnId).OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_PartyMaterialReturnLines_PartyMaterialReturns_PartyMaterialReturnId");
             entity.HasOne<DispatchLine>().WithMany().HasForeignKey(x => x.DispatchLineId).OnDelete(DeleteBehavior.Restrict);
