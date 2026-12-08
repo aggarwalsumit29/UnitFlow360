@@ -68,6 +68,18 @@ public sealed class SupplierReturnService
                 throw new InvalidOperationException($"Return quantity exceeds accepted quantity available for {map[input.GoodsReceiptLineId].ItemCodeSnapshot}. Returnable: {pending:0.###}.");
         }
 
+        var itemIds = source.Select(x => x.ItemId).Distinct().ToList();
+        var stockLines = db.StockMovementLines.AsNoTracking().Where(x => itemIds.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var onHand = stockLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
+                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+        var requestedByItem = inputs.GroupBy(x => map[x.GoodsReceiptLineId].ItemId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        foreach (var request in requestedByItem)
+            if (request.Value > onHand.GetValueOrDefault(request.Key))
+                throw new InvalidOperationException($"Supplier return would make stock negative for item ID {request.Key}. On hand: {onHand.GetValueOrDefault(request.Key):0.###}.");
+
         var prefix = $"SRT-{returnDate:yyyy}-";
         var last = db.SupplierMaterialReturns.Where(x => x.ReturnNumber.StartsWith(prefix))
             .Select(x => x.ReturnNumber).OrderByDescending(x => x).FirstOrDefault();
