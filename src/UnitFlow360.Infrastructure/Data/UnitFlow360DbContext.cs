@@ -337,8 +337,10 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.Quantity).HasPrecision(18, 3);
             entity.Property(x => x.Reason).HasMaxLength(300).IsRequired();
             entity.HasOne(x => x.SupplierMaterialReturn).WithMany(x => x.Lines)
-                .HasForeignKey(x => x.SupplierMaterialReturnId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(x => x.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict);
+                .HasForeignKey(x => x.SupplierMaterialReturnId).OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_SupplierMaterialReturnLines_SupplierMaterialReturns_Supplier~");
+            entity.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(x => x.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_SupplierMaterialReturnLines_GoodsReceiptLines_GoodsReceiptLi~");
             entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.GoodsReceiptLineId);
         });
