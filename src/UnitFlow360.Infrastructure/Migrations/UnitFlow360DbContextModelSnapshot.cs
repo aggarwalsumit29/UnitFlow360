@@ -342,7 +342,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.PurchaseRequestLine", null).WithMany()
-                .HasForeignKey("PurchaseRequestLineId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                .HasForeignKey("PurchaseRequestLineId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_SupplierQuotationLines_PurchaseRequestLines_PurchaseRequestLineId").IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.SupplierQuotation", "SupplierQuotation").WithMany("Lines")
                 .HasForeignKey("SupplierQuotationId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("SupplierQuotation");
@@ -359,7 +359,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.PartyMaterialReturn", "PartyMaterialReturn").WithMany("Lines")
-                .HasForeignKey("PartyMaterialReturnId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                .HasForeignKey("PartyMaterialReturnId").OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_PartyMaterialReturnLines_PartyMaterialReturns_PartyMaterialReturnId").IsRequired();
             b.Navigation("PartyMaterialReturn");
         });
 
