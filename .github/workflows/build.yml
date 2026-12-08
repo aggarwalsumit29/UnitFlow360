@@ -1,5 +1,4 @@
 name: UnitFlow360 CI
-# Batch 2 migration model diff diagnostic
 
 run-name: UnitFlow360 | PR #${{ github.event.pull_request.number || 'main' }} | Run #${{ github.run_number }}
 
@@ -7,7 +6,7 @@ on:
   push:
     branches: [ main, development/procurement-batch-2 ]
   pull_request:
-    branches: [ main, customer-fulfilment ]
+    branches: [ main, development/customer-fulfilment, development/procurement-batch-2 ]
   workflow_dispatch:
 
 permissions:
@@ -33,22 +32,6 @@ jobs:
 
       - name: Build
         run: dotnet build src/UnitFlow360.slnx --configuration Release --no-restore
-
-      - name: Generate EF model diff probe
-        shell: pwsh
-        run: |
-          dotnet tool install --global dotnet-ef --version 10.0.0
-          dotnet ef migrations add __Batch2ModelDiffProbe --project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --startup-project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --output-dir Migrations/Probe
-          Get-ChildItem src/UnitFlow360.Infrastructure/Migrations/Probe -Recurse | ForEach-Object { Write-Host $_.FullName }
-
-      - name: Upload generated EF model diff
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: UnitFlow360-EF-Model-Diff-${{ github.run_number }}
-          path: src/UnitFlow360.Infrastructure/Migrations/Probe/
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Test (blocking release gate)
         run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
