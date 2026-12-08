@@ -12,7 +12,7 @@
         <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="14" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,12,8">
                     <TextBlock Text="Customer *" Foreground="#425466" Margin="0,0,0,4"/>
                     <ComboBox x:Name="PartyBox" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="Party_SelectionChanged"/>
@@ -29,6 +29,9 @@
                     <TextBlock Text="Order notes" Foreground="#425466" Margin="0,0,0,4"/>
                     <TextBox x:Name="NotesBox" Height="48" Padding="7" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="1000"/>
                 </StackPanel>
+                <TextBlock x:Name="CommercialTermsText" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                           Text="Select a customer to load its price list and default discount."
+                           Foreground="#176B87" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
