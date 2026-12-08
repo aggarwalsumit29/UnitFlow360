@@ -68,6 +68,21 @@ public partial class ProcurementWindow : Window
         if (new PurchaseRequestEditorWindow { Owner = this }.ShowDialog() == true) LoadPurchaseRequests();
     }
 
+    private void EditPurchaseRequest_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRequestNumber is not string number) { MessageBox.Show("Select a purchase request first."); return; }
+        try
+        {
+            var request = _service.GetPurchaseRequest(number)
+                ?? throw new InvalidOperationException("Purchase request was not found.");
+            if (request.Status != "Draft")
+                throw new InvalidOperationException("Only draft purchase requests can be edited.");
+            if (new PurchaseRequestEditorWindow(request) { Owner = this }.ShowDialog() == true)
+                LoadPurchaseRequests();
+        }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "Unable to edit purchase request."); }
+    }
+
     private void ApprovePurchaseRequest_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedRequestNumber is not string number) { MessageBox.Show("Select a purchase request first."); return; }
