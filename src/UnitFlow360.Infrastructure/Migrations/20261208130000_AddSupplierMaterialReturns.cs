@@ -51,8 +51,8 @@ public partial class AddSupplierMaterialReturns : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_SupplierMaterialReturnLines", x => x.Id);
-                table.ForeignKey("FK_SupplierMaterialReturnLines_SupplierMaterialReturns_SupplierMaterialReturnId", x => x.SupplierMaterialReturnId, "SupplierMaterialReturns", "Id", onDelete: ReferentialAction.Cascade);
-                table.ForeignKey("FK_SupplierMaterialReturnLines_GoodsReceiptLines_GoodsReceiptLineId", x => x.GoodsReceiptLineId, "GoodsReceiptLines", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_SupplierMaterialReturnLines_SupplierMaterialReturns_Supplier~", x => x.SupplierMaterialReturnId, "SupplierMaterialReturns", "Id", onDelete: ReferentialAction.Cascade);
+                table.ForeignKey("FK_SupplierMaterialReturnLines_GoodsReceiptLines_GoodsReceiptLi~", x => x.GoodsReceiptLineId, "GoodsReceiptLines", "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_SupplierMaterialReturnLines_Items_ItemId", x => x.ItemId, "Items", "Id", onDelete: ReferentialAction.Restrict);
             });
         migrationBuilder.CreateIndex("IX_SupplierMaterialReturns_ReturnNumber", "SupplierMaterialReturns", "ReturnNumber", unique: true);
