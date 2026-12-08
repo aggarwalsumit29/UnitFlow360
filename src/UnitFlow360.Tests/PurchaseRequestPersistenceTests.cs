@@ -72,4 +72,46 @@ public sealed class PurchaseRequestPersistenceTests
         Assert.Throws<InvalidOperationException>(() => service.CreatePurchaseRequest(DateTime.Today, null,
             new[] { new PurchaseRequestLineInput(itemId, 0m) }));
     }
+ 
+    [Fact]
+    public void Draft_purchase_request_can_be_edited_but_approved_request_cannot()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<UnitFlow360DbContext>().UseSqlite(connection).Options;
+        using (var db = new UnitFlow360DbContext(options))
+        {
+            db.Database.Migrate();
+            var category = new ItemCategory { Name = "Purchase Request Edit Test" };
+            db.ItemCategories.Add(category);
+            db.SaveChanges();
+            db.Items.AddRange(
+                new Item { Code = "PR-EDIT-01", Name = "Edit Item One", CategoryId = category.Id, UnitOfMeasure = "Nos" },
+                new Item { Code = "PR-EDIT-02", Name = "Edit Item Two", CategoryId = category.Id, UnitOfMeasure = "Nos" });
+            db.SaveChanges();
+        }
+
+        using var lookup = new UnitFlow360DbContext(options);
+        var items = lookup.Items.OrderBy(x => x.Code).ToList();
+        var service = new ProcurementService(() => new UnitFlow360DbContext(options));
+        var editor = new PurchaseRequestDraftService(() => new UnitFlow360DbContext(options));
+        var requestNo = service.CreatePurchaseRequest(DateTime.Today, DateTime.Today.AddDays(5),
+            new[] { new PurchaseRequestLineInput(items[0].Id, 5m, "Initial") });
+
+        editor.UpdateDraft(requestNo, DateTime.Today, DateTime.Today.AddDays(8),
+            new[] { new PurchaseRequestLineInput(items[1].Id, 12m, "Updated requirement") }, "Updated notes");
+
+        var updated = service.GetPurchaseRequest(requestNo)!;
+        Assert.Equal(DateTime.Today.AddDays(8), updated.RequiredByDate);
+        Assert.Equal("Updated notes", updated.Notes);
+        var line = Assert.Single(updated.Lines);
+        Assert.Equal(items[1].Id, line.ItemId);
+        Assert.Equal(12m, line.RequestedQuantity);
+        Assert.Equal("Updated requirement", line.Purpose);
+
+        service.SetPurchaseRequestStatus(requestNo, "Approved");
+        Assert.Throws<InvalidOperationException>(() => editor.UpdateDraft(requestNo, DateTime.Today, null,
+            new[] { new PurchaseRequestLineInput(items[0].Id, 1m) }));
+    }
+
 }
