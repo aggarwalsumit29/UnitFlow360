@@ -19,9 +19,9 @@ public partial class PendingItemDemandWindow : Window
 
     private void LoadRows()
     {
-        var rows = _service.GetPendingItemDemand(SearchBox?.Text);
+        var rows = _service.GetStockRequirement(SearchBox?.Text);
         DemandGrid.ItemsSource = rows;
-        SummaryText.Text = $"Items with pending demand: {rows.Count}";
+        SummaryText.Text = $"Items requiring procurement: {rows.Count}    Total shortage: {rows.Sum(x => x.ShortageQuantity):0.###}";
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e) => LoadRows();
@@ -29,20 +29,20 @@ public partial class PendingItemDemandWindow : Window
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
-        var rows = _service.GetPendingItemDemand(SearchBox.Text);
+        var rows = _service.GetStockRequirement(SearchBox.Text);
         var csv = CsvExportService.ToCsv(
-            new[] { "Item Code", "Item Name", "Unit", "Ordered Qty", "Dispatched Qty", "Pending Qty", "Open Orders" },
+            new[] { "Item Code", "Item Name", "Unit", "Pending Demand", "Available Stock", "Shortage to Procure", "Open Orders" },
             rows.Select(x => new[] { x.ItemCode, x.ItemName, x.Unit,
-                x.OrderedQuantity.ToString("0.###", CultureInfo.InvariantCulture),
-                x.DispatchedQuantity.ToString("0.###", CultureInfo.InvariantCulture),
-                x.PendingQuantity.ToString("0.###", CultureInfo.InvariantCulture),
+                x.PendingDemand.ToString("0.###", CultureInfo.InvariantCulture),
+                x.AvailableStock.ToString("0.###", CultureInfo.InvariantCulture),
+                x.ShortageQuantity.ToString("0.###", CultureInfo.InvariantCulture),
                 x.OpenOrderCount.ToString(CultureInfo.InvariantCulture) }));
-        var dialog = new SaveFileDialog { Title = "Export pending item demand", Filter = "CSV file (*.csv)|*.csv", FileName = "UnitFlow360-Pending-Item-Demand.csv" };
+        var dialog = new SaveFileDialog { Title = "Export stock requirement summary", Filter = "CSV file (*.csv)|*.csv", FileName = "UnitFlow360-Stock-Requirement.csv" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
             File.WriteAllText(dialog.FileName, csv, new System.Text.UTF8Encoding(true));
-            MessageBox.Show("Pending item demand exported successfully.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Stock requirement summary exported successfully.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
