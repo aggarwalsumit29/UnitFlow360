@@ -63,8 +63,14 @@ public partial class SalesOrderEditorWindow : Window
 
     private void Party_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (PartyBox.SelectedItem is SalesOrderPartyOption party && _existing is null)
-            DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
+        if (PartyBox.SelectedItem is SalesOrderPartyOption party)
+        {
+            if (_existing is null)
+                DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
+            CommercialTermsText.Text = string.IsNullOrWhiteSpace(party.PriceListName)
+                ? "Default discount: " + party.DefaultDiscountPercent.ToString("0.##") + "%. No price list is assigned; enter item prices manually."
+                : "Price list: " + party.PriceListName + "    Default discount: " + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
         ApplyPriceListPrice();
     }
 
@@ -72,10 +78,38 @@ public partial class SalesOrderEditorWindow : Window
 
     private void ApplyPriceListPrice()
     {
-        if (_existing is not null || PartyBox.SelectedValue is not int partyId || ItemBox.SelectedValue is not int itemId)
+        if (_existing is not null)
+        {
+            CommercialTermsText.Text = "Existing order: saved item prices and discounts are retained. Change them only by editing the selected line.";
             return;
-        var price = _service.GetPriceListPrice(partyId, itemId);
-        UnitPriceBox.Text = price?.ToString("0.00", CultureInfo.CurrentCulture) ?? "0";
+        }
+
+        if (PartyBox.SelectedItem is not SalesOrderPartyOption party || ItemBox.SelectedValue is not int itemId)
+            return;
+
+        if (string.IsNullOrWhiteSpace(party.PriceListName))
+        {
+            UnitPriceBox.Text = "0";
+            CommercialTermsText.Text = "No price list assigned. Default discount "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%; enter the unit price manually.";
+            return;
+        }
+
+        var price = _service.GetPriceListPrice(party.Id, itemId);
+        if (price.HasValue)
+        {
+            UnitPriceBox.Text = price.Value.ToString("0.00", CultureInfo.CurrentCulture);
+            CommercialTermsText.Text = "Price list: " + party.PriceListName + ". Unit price loaded: "
+                + price.Value.ToString("0.00") + ". Default discount: "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
+        else
+        {
+            UnitPriceBox.Text = "0";
+            CommercialTermsText.Text = "No price is configured for this item in '" + party.PriceListName
+                + "'. Enter the unit price manually; default discount is "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
     }
 
     private void AddLine_Click(object sender, RoutedEventArgs e)
