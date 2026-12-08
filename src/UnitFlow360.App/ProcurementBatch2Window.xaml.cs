@@ -34,6 +34,7 @@ public sealed class ReturnEntryLine
     public decimal Returned { get; init; }
     public decimal Pending { get; init; }
     public decimal ReturnQuantity { get; set; }
+    public string Disposition { get; set; } = "Restock";
 }
 
 public partial class ProcurementBatch2Window : Window
@@ -43,6 +44,7 @@ public partial class ProcurementBatch2Window : Window
     private readonly PartyMaterialReturnService _returns = new();
     private readonly ObservableCollection<QuotationEntryLine> _quoteLines = new();
     private readonly ObservableCollection<ReturnEntryLine> _returnLines = new();
+    public IReadOnlyList<string> ReturnDispositionOptions { get; } = new[] { "Restock", "Quarantine", "Repair", "Reject", "Scrap" };
 
     public ProcurementBatch2Window()
     {
@@ -168,11 +170,11 @@ public partial class ProcurementBatch2Window : Window
             if (PartyBox.SelectedItem is not ProcurementChoice party)
                 throw new InvalidOperationException("Select a party.");
             var inputs = _returnLines.Where(x => x.ReturnQuantity > 0)
-                .Select(x => new PartyReturnLineInput(x.DispatchLineId, x.ReturnQuantity)).ToList();
+                .Select(x => new PartyReturnLineInput(x.DispatchLineId, x.ReturnQuantity, x.Disposition)).ToList();
             if (inputs.Count == 0) throw new InvalidOperationException("Enter a return quantity on at least one line.");
             var number = _returns.ReceiveReturn(party.Id, ReturnDatePicker.SelectedDate ?? DateTime.Today,
                 inputs, ReturnReferenceBox.Text, ReturnNotesBox.Text);
-            MessageBox.Show($"Party return {number} received. Returned quantities have been added to stock.",
+            MessageBox.Show($"Party return {number} received. Restock items were added to usable stock; other dispositions were held out of usable stock.",
                 "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
             ReturnReferenceBox.Clear();
             ReturnNotesBox.Clear();
