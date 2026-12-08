@@ -99,7 +99,6 @@ public sealed class SupplierQuotationService
     public string SelectQuotationAndCreatePurchaseOrder(string quotationNumber, DateTime orderDate, DateTime? expectedDate)
     {
         using var db = _factory();
-        using var tx = db.Database.BeginTransaction();
         var quote = db.SupplierQuotations.Include(x => x.Lines).Include(x => x.PurchaseRequest)
             .ThenInclude(x => x!.Lines).SingleOrDefault(x => x.QuotationNumber == quotationNumber)
             ?? throw new InvalidOperationException("Supplier quotation was not found.");
@@ -116,7 +115,6 @@ public sealed class SupplierQuotationService
             quote.QuotationNumber, $"Selected supplier quotation {quote.QuotationNumber}. Freight: {quote.FreightCharges:0.00}; Other charges: {quote.OtherCharges:0.00}");
         quote.Status = "Selected";
         db.SaveChanges();
-        tx.Commit();
         return poNumber;
     }
 
