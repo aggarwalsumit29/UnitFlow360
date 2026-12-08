@@ -308,6 +308,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
             b.Property<int>("PartyMaterialReturnId").HasColumnType("INTEGER");
             b.Property<decimal>("Quantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<string>("Disposition").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
             b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
             b.HasKey("Id");
             b.HasIndex("DispatchLineId");
