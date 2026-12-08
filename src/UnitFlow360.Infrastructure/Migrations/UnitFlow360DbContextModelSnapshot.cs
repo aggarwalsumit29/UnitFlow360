@@ -147,11 +147,13 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturnLine", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.GoodsReceiptLine", null).WithMany()
-                .HasForeignKey("GoodsReceiptLineId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                .HasForeignKey("GoodsReceiptLineId").OnDelete(DeleteBehavior.Restrict).IsRequired()
+                .HasConstraintName("FK_SupplierMaterialReturnLines_GoodsReceiptLines_GoodsReceiptLi~");
             b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.SupplierMaterialReturn", "SupplierMaterialReturn").WithMany("Lines")
-                .HasForeignKey("SupplierMaterialReturnId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                .HasForeignKey("SupplierMaterialReturnId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                .HasConstraintName("FK_SupplierMaterialReturnLines_SupplierMaterialReturns_Supplier~");
             b.Navigation("SupplierMaterialReturn");
         });
 
