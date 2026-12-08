@@ -113,7 +113,6 @@ public partial class ProcurementBatch2Window : Window
                 freight, other, inputs, PaymentTermsBox.Text, QuoteNotesBox.Text);
             MessageBox.Show($"Quotation {number} saved.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
             Compare_Click(sender, e);
-            LoadChoices();
         }
         catch (Exception ex) { App.ShowRecoverableError(ex, "Unable to save supplier quotation."); }
     }
