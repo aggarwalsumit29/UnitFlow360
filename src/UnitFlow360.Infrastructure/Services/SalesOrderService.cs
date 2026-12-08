@@ -308,6 +308,9 @@ public sealed class SalesOrderService
     public static bool IsConfirmedOrderAmendable(string status, bool hasDispatches)
         => status == "Confirmed" && !hasDispatches;
 
+    public static bool IsSamePartyForAmendment(int originalPartyId, int requestedPartyId)
+        => originalPartyId == requestedPartyId;
+
     public bool CanAmendConfirmedOrder(string orderNumber)
     {
         if (string.IsNullOrWhiteSpace(orderNumber)) return false;
@@ -339,6 +342,8 @@ public sealed class SalesOrderService
 
         var party = db.Parties.SingleOrDefault(x => x.Id == partyId && x.IsActive)
             ?? throw new InvalidOperationException("Select an active customer.");
+        if (!IsSamePartyForAmendment(order.PartyId, party.Id))
+            throw new InvalidOperationException("The customer cannot be changed after an order is confirmed. Cancel the order and create a new one for a different customer.");
         if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
             throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
 
