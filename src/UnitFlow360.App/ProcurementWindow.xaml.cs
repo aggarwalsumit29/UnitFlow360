@@ -33,6 +33,15 @@ public partial class ProcurementWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) { LoadPurchaseOrders(); LoadGoodsReceipts(); LoadPurchaseRequests(); }
 
+    private void Batch2_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ProcurementBatch2Window { Owner = this };
+        window.ShowDialog();
+        LoadPurchaseOrders();
+        LoadPurchaseRequests();
+        LoadGoodsReceipts();
+    }
+
     private void Reports_Click(object sender, RoutedEventArgs e)
     {
         new ProcurementReportsWindow { Owner = this }.ShowDialog();
