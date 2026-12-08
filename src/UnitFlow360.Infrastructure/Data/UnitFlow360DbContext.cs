@@ -276,7 +276,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.UnitRate).HasPrecision(18, 2);
             entity.Property(x => x.TaxPercent).HasPrecision(5, 2);
             entity.HasOne(x => x.SupplierQuotation).WithMany(x => x.Lines).HasForeignKey(x => x.SupplierQuotationId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<PurchaseRequestLine>().WithMany().HasForeignKey(x => x.PurchaseRequestLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PurchaseRequestLine>().WithMany().HasForeignKey(x => x.PurchaseRequestLineId).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_SupplierQuotationLines_PurchaseRequestLines_PurchaseRequestLineId");
             entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.SupplierQuotationId);
         });
@@ -301,7 +302,8 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
             entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(18, 3);
-            entity.HasOne(x => x.PartyMaterialReturn).WithMany(x => x.Lines).HasForeignKey(x => x.PartyMaterialReturnId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.PartyMaterialReturn).WithMany(x => x.Lines).HasForeignKey(x => x.PartyMaterialReturnId).OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_PartyMaterialReturnLines_PartyMaterialReturns_PartyMaterialReturnId");
             entity.HasOne<DispatchLine>().WithMany().HasForeignKey(x => x.DispatchLineId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.DispatchLineId);
