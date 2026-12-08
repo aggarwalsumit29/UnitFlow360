@@ -19,6 +19,14 @@ public sealed class SalesOrderLifecycleTests
         Assert.Equal(expected, SalesOrderService.IsConfirmedOrderAmendable(status, hasDispatches));
     }
 
+    [Theory]
+    [InlineData(7, 7, true)]
+    [InlineData(7, 8, false)]
+    public void Confirmed_order_amendment_must_keep_the_original_customer(int originalPartyId, int requestedPartyId, bool expected)
+    {
+        Assert.Equal(expected, SalesOrderService.IsSamePartyForAmendment(originalPartyId, requestedPartyId));
+    }
+
     [Fact]
     public void Summary_calculates_gross_discount_net_and_quantity()
     {
