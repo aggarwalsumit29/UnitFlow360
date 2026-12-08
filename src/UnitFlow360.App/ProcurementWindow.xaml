@@ -77,6 +77,7 @@
                         </ComboBox>
                         <Button Content="＋ New Request" Click="NewPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"
                                 Background="#176B87" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Edit Draft" Click="EditPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
                         <Button Content="Approve" Click="ApprovePurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
                         <Button Content="Convert to PO" Click="ConvertPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
                         <Button Content="Cancel Request" Click="CancelPurchaseRequest_Click" Padding="14,7" Margin="8,0,0,0"/>
