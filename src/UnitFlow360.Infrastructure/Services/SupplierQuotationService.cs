@@ -8,7 +8,7 @@ public sealed record SupplierQuotationLineInput(int PurchaseRequestLineId, decim
 public sealed record SupplierQuotationComparisonRow(string QuotationNumber, int SupplierId, string SupplierName,
     DateTime QuotationDate, DateTime? ValidUntil, int? DeliveryLeadTimeDays, decimal FreightCharges,
     decimal OtherCharges, decimal Subtotal, decimal TaxTotal, decimal LandedTotal, string Status);
-public sealed record PartyReturnLineInput(int DispatchLineId, decimal Quantity);
+public sealed record PartyReturnLineInput(int DispatchLineId, decimal Quantity, string Disposition = "Restock");
 public sealed record PartyReturnableLine(int DispatchLineId, string DispatchNumber, int ItemId,
     string ItemCode, string ItemName, string Unit, decimal Dispatched, decimal Returned, decimal Pending);
 public sealed record PartyReturnRegisterRow(string ReturnNumber, DateTime ReturnDate, string PartyName,
@@ -149,8 +149,9 @@ public sealed class PartyMaterialReturnService
         ArgumentNullException.ThrowIfNull(lines);
         var inputs = lines.ToList();
         if (inputs.Count == 0) throw new InvalidOperationException("Add at least one returned item.");
-        if (inputs.Any(x => x.DispatchLineId <= 0 || x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
-            throw new InvalidOperationException("Return quantities must be positive and have at most 3 decimal places.");
+        if (inputs.Any(x => x.DispatchLineId <= 0 || x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity
+            || !IsValidDisposition(x.Disposition)))
+            throw new InvalidOperationException("Return quantities must be positive with at most 3 decimal places, and each line must have a valid inspection disposition.");
         if (inputs.GroupBy(x => x.DispatchLineId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("A dispatched item can appear only once in a return.");
 
@@ -186,10 +187,15 @@ public sealed class PartyMaterialReturnService
             PartyCodeSnapshot = party.Code, PartyNameSnapshot = party.Name,
             Reference = Clean(reference), Notes = Clean(notes)
         };
-        var movement = new StockMovement
+        var restockMovement = new StockMovement
         {
             DocumentNumber = NextStockDocumentNumber(db, returnDate), MovementType = "Receipt",
-            MovementDate = returnDate.Date, Reference = number, Notes = $"Material returned by party {party.Name}"
+            MovementDate = returnDate.Date, Reference = number, Notes = $"Inspected party return {number}: accepted for usable stock"
+        };
+        var holdMovement = new StockMovement
+        {
+            DocumentNumber = NextStockDocumentNumber(db, returnDate, 1), MovementType = "Quarantine",
+            MovementDate = returnDate.Date, Reference = number, Notes = $"Inspected party return {number}: held from usable stock pending disposition"
         };
         foreach (var input in inputs)
         {
@@ -198,8 +204,9 @@ public sealed class PartyMaterialReturnService
             {
                 DispatchLineId = line.Id, ItemId = line.ItemId, ItemCodeSnapshot = line.ItemCodeSnapshot,
                 ItemNameSnapshot = line.ItemNameSnapshot, UnitOfMeasureSnapshot = line.UnitOfMeasureSnapshot,
-                Quantity = input.Quantity
+                Quantity = input.Quantity, Disposition = input.Disposition
             });
+            var movement = input.Disposition == "Restock" ? restockMovement : holdMovement;
             movement.Lines.Add(new StockMovementLine
             {
                 ItemId = line.ItemId, ItemCodeSnapshot = line.ItemCodeSnapshot,
@@ -208,7 +215,8 @@ public sealed class PartyMaterialReturnService
             });
         }
         db.PartyMaterialReturns.Add(doc);
-        db.StockMovements.Add(movement);
+        if (restockMovement.Lines.Count > 0) db.StockMovements.Add(restockMovement);
+        if (holdMovement.Lines.Count > 0) db.StockMovements.Add(holdMovement);
         db.SaveChanges();
         tx.Commit();
         return number;
@@ -229,14 +237,17 @@ public sealed class PartyMaterialReturnService
                 x.Reference, x.Lines.Count, x.Lines.Sum(y => y.Quantity))).ToList();
     }
 
-    private static string NextStockDocumentNumber(UnitFlow360DbContext db, DateTime date)
+    public static bool IsValidDisposition(string? disposition)
+        => disposition is "Restock" or "Quarantine" or "Repair" or "Reject" or "Scrap";
+
+    private static string NextStockDocumentNumber(UnitFlow360DbContext db, DateTime date, int offset = 0)
     {
         var prefix = $"ST-{date:yyyy}-";
         var last = db.StockMovements.Where(x => x.DocumentNumber.StartsWith(prefix))
             .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
         var next = 1;
         if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) next = parsed + 1;
-        return prefix + next.ToString("D6");
+        return prefix + (next + offset).ToString("D6");
     }
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
