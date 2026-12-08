@@ -59,11 +59,13 @@ public partial class ProcurementBatch2Window : Window
     private void LoadChoices()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
-        RequestBox.ItemsSource = db.PurchaseRequests.AsNoTracking()
+        var requests = db.PurchaseRequests.AsNoTracking()
             .Where(x => x.Status == "Approved" && x.PurchaseOrderNumber == null)
             .OrderByDescending(x => x.RequestDate)
-            .Select(x => new RequestChoice(x.RequestNumber, x.RequestNumber + " - " + x.RequestDate.ToString("dd-MMM-yyyy")))
-            .ToList();
+            .Select(x => new { x.RequestNumber, x.RequestDate }).ToList();
+        RequestBox.ItemsSource = requests
+            .Select(x => new RequestChoice(x.RequestNumber,
+                x.RequestNumber + " - " + x.RequestDate.ToString("dd-MMM-yyyy"))).ToList();
         SupplierBox.ItemsSource = db.Suppliers.AsNoTracking().Where(x => x.IsActive)
             .OrderBy(x => x.Name).Select(x => new ProcurementChoice(x.Id, x.Code, x.Name)).ToList();
         PartyBox.ItemsSource = db.Parties.AsNoTracking().Where(x => x.IsActive)
