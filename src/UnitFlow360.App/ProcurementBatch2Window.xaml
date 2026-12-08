@@ -1,0 +1,112 @@
+<Window x:Class="UnitFlow360.App.ProcurementBatch2Window"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360 - Supplier Quotations &amp; Party Returns" Height="820" Width="1280"
+        MinHeight="680" MinWidth="1050" WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="Procurement Extensions" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/>
+            <TextBlock Text="Record supplier quotations, compare landed costs, create purchase orders and receive party material returns." Foreground="#667788" Margin="0,4,0,0"/>
+        </StackPanel>
+        <TabControl Grid.Row="1" Background="Transparent">
+            <TabItem Header="Supplier Quotations" Padding="16,7">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Approved Request"/><ComboBox x:Name="RequestBox" Width="210" Height="32" DisplayMemberPath="Display" SelectionChanged="RequestBox_SelectionChanged"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Supplier"/><ComboBox x:Name="SupplierBox" Width="220" Height="32" DisplayMemberPath="Display"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Quotation Date"/><DatePicker x:Name="QuoteDatePicker" Width="130" Height="32"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Valid Until"/><DatePicker x:Name="ValidUntilPicker" Width="130" Height="32"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Delivery Days"/><TextBox x:Name="LeadDaysBox" Width="90" Height="32" Padding="6" Text="0"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Freight ₹"/><TextBox x:Name="FreightBox" Width="100" Height="32" Padding="6" Text="0.00"/></StackPanel>
+                        <StackPanel Margin="0,0,12,8"><TextBlock Text="Other Charges ₹"/><TextBox x:Name="OtherChargesBox" Width="110" Height="32" Padding="6" Text="0.00"/></StackPanel>
+                    </WrapPanel>
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Payment Terms"/><TextBox x:Name="PaymentTermsBox" Width="260" Height="32" Padding="6"/></StackPanel>
+                        <StackPanel><TextBlock Text="Notes"/><TextBox x:Name="QuoteNotesBox" Width="400" Height="32" Padding="6"/></StackPanel>
+                    </WrapPanel>
+                    <DataGrid x:Name="QuotationLinesGrid" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                              Background="White" RowHeight="34" Margin="0,0,0,10">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" IsReadOnly="True" Width="130"/>
+                            <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" IsReadOnly="True" Width="*"/>
+                            <DataGridTextColumn Header="UOM" Binding="{Binding Unit}" IsReadOnly="True" Width="70"/>
+                            <DataGridTextColumn Header="Required Qty" Binding="{Binding Quantity, StringFormat=N3}" IsReadOnly="True" Width="110"/>
+                            <DataGridTextColumn Header="Unit Rate ₹" Binding="{Binding UnitRate, UpdateSourceTrigger=LostFocus}" Width="120"/>
+                            <DataGridTextColumn Header="Tax %" Binding="{Binding TaxPercent, UpdateSourceTrigger=LostFocus}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="Save Supplier Quotation" Click="SaveQuotation_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0" Margin="0,0,8,0"/>
+                        <Button Content="Compare Quotations" Click="Compare_Click" Padding="16,8" Margin="0,0,8,0"/>
+                        <Button Content="Select &amp; Create PO" Click="SelectQuotation_Click" Padding="16,8"/>
+                        <DatePicker x:Name="PoDatePicker" Width="130" Height="32" Margin="14,0,8,0"/>
+                        <TextBlock Text="PO Date" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <DatePicker x:Name="ExpectedDatePicker" Width="130" Height="32"/>
+                        <TextBlock Text="Expected Date" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid x:Name="ComparisonGrid" Grid.Row="4" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                              SelectionMode="Single" Background="White" RowHeight="32">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Quotation" Binding="{Binding QuotationNumber}" Width="150"/>
+                            <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*"/>
+                            <DataGridTextColumn Header="Subtotal ₹" Binding="{Binding Subtotal, StringFormat=N2}" Width="110"/>
+                            <DataGridTextColumn Header="Tax ₹" Binding="{Binding TaxTotal, StringFormat=N2}" Width="100"/>
+                            <DataGridTextColumn Header="Freight ₹" Binding="{Binding FreightCharges, StringFormat=N2}" Width="100"/>
+                            <DataGridTextColumn Header="Other ₹" Binding="{Binding OtherCharges, StringFormat=N2}" Width="100"/>
+                            <DataGridTextColumn Header="Landed Total ₹" Binding="{Binding LandedTotal, StringFormat=N2}" Width="130"/>
+                            <DataGridTextColumn Header="Delivery Days" Binding="{Binding DeliveryLeadTimeDays}" Width="100"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Party Material Returns" Padding="16,7">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Party"/><ComboBox x:Name="PartyBox" Width="260" Height="32" DisplayMemberPath="Display" SelectionChanged="PartyBox_SelectionChanged"/></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Return Date"/><DatePicker x:Name="ReturnDatePicker" Width="135" Height="32"/></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Reference"/><TextBox x:Name="ReturnReferenceBox" Width="180" Height="32" Padding="6"/></StackPanel>
+                        <StackPanel><TextBlock Text="Notes"/><TextBox x:Name="ReturnNotesBox" Width="300" Height="32" Padding="6"/></StackPanel>
+                    </WrapPanel>
+                    <DataGrid x:Name="ReturnLinesGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                              Background="White" RowHeight="34" Margin="0,0,0,10">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Dispatch No." Binding="{Binding DispatchNumber}" IsReadOnly="True" Width="150"/>
+                            <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" IsReadOnly="True" Width="130"/>
+                            <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" IsReadOnly="True" Width="*"/>
+                            <DataGridTextColumn Header="Dispatched" Binding="{Binding Dispatched, StringFormat=N3}" IsReadOnly="True" Width="100"/>
+                            <DataGridTextColumn Header="Already Returned" Binding="{Binding Returned, StringFormat=N3}" IsReadOnly="True" Width="120"/>
+                            <DataGridTextColumn Header="Returnable" Binding="{Binding Pending, StringFormat=N3}" IsReadOnly="True" Width="100"/>
+                            <DataGridTextColumn Header="Return Now" Binding="{Binding ReturnQuantity, UpdateSourceTrigger=LostFocus}" Width="100"/>
+                            <DataGridTemplateColumn Header="Inspection" Width="135">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding DataContext.ReturnDispositionOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  SelectedItem="{Binding Disposition, UpdateSourceTrigger=PropertyChanged}" MinWidth="120"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="Receive Party Return &amp; Update Stock" Click="ReceiveReturn_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0" Margin="0,0,8,0"/>
+                        <Button Content="Refresh" Click="RefreshReturns_Click" Padding="16,8"/>
+                    </StackPanel>
+                    <DataGrid x:Name="ReturnsGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" RowHeight="32">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Return No." Binding="{Binding ReturnNumber}" Width="170"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding ReturnDate, StringFormat=dd-MMM-yyyy}" Width="120"/>
+                            <DataGridTextColumn Header="Party" Binding="{Binding PartyName}" Width="*"/>
+                            <DataGridTextColumn Header="Reference" Binding="{Binding Reference}" Width="150"/>
+                            <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="70"/>
+                            <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

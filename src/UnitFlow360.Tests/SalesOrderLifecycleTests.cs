@@ -135,6 +135,38 @@ public sealed class SalesOrderLifecycleTests
     }
 
     [Fact]
+    public void Stock_requirement_subtracts_available_stock_and_excludes_fully_covered_items()
+    {
+        var demand = new[]
+        {
+            new PendingItemDemandRow(1, "A", "Item A", "Nos", 20m, 5m, 15m, 2),
+            new PendingItemDemandRow(2, "B", "Item B", "Kg", 8m, 0m, 8m, 1),
+            new PendingItemDemandRow(3, "C", "Item C", "Nos", 4m, 4m, 0m, 1)
+        };
+
+        var rows = SalesOrderService.BuildStockRequirement(demand,
+            new Dictionary<int, decimal> { [1] = 6m, [2] = 0m, [3] = 20m });
+
+        Assert.Equal(2, rows.Count);
+        var itemA = Assert.Single(rows, x => x.ItemId == 1);
+        Assert.Equal(15m, itemA.PendingDemand);
+        Assert.Equal(6m, itemA.AvailableStock);
+        Assert.Equal(9m, itemA.ShortageQuantity);
+        var itemB = Assert.Single(rows, x => x.ItemId == 2);
+        Assert.Equal(8m, itemB.ShortageQuantity);
+    }
+
+    [Fact]
+    public void Stock_requirement_does_not_treat_negative_available_stock_as_supply()
+    {
+        var demand = new[] { new PendingItemDemandRow(1, "A", "Item A", "Nos", 5m, 0m, 5m, 1) };
+        var row = Assert.Single(SalesOrderService.BuildStockRequirement(demand,
+            new Dictionary<int, decimal> { [1] = -3m }));
+        Assert.Equal(0m, row.AvailableStock);
+        Assert.Equal(5m, row.ShortageQuantity);
+    }
+
+    [Fact]
     public void Pending_item_demand_search_matches_item_code_or_name()
     {
         var order = new SalesOrder { OrderNumber = "SO-3", Status = "Confirmed", Lines = {

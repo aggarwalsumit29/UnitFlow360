@@ -10,6 +10,7 @@ public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime O
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
 public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);
 public sealed record PendingItemDemandRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int OpenOrderCount);
+public sealed record StockRequirementRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal PendingDemand, decimal AvailableStock, decimal ShortageQuantity, int OpenOrderCount);
 
 public sealed class SalesOrderService
 {
@@ -201,6 +202,29 @@ public sealed class SalesOrderService
             })
             .Where(x => x.PendingQuantity > 0)
             .OrderBy(x => x.ItemCode).ThenBy(x => x.Unit).ToList();
+    }
+
+    public IReadOnlyList<StockRequirementRow> GetStockRequirement(string? search = null)
+    {
+        var demand = GetPendingItemDemand(search);
+        var balances = new InventoryService().GetBalances(search)
+            .ToDictionary(x => x.ItemId, x => x.Available);
+        return BuildStockRequirement(demand, balances);
+    }
+
+    public static IReadOnlyList<StockRequirementRow> BuildStockRequirement(
+        IEnumerable<PendingItemDemandRow> demand, IReadOnlyDictionary<int, decimal> availableStock)
+    {
+        ArgumentNullException.ThrowIfNull(demand);
+        ArgumentNullException.ThrowIfNull(availableStock);
+        return demand.Select(row =>
+        {
+            var available = Math.Max(0m, availableStock.GetValueOrDefault(row.ItemId));
+            var shortage = Math.Max(0m, row.PendingQuantity - available);
+            return new StockRequirementRow(row.ItemId, row.ItemCode, row.ItemName, row.Unit,
+                row.PendingQuantity, available, shortage, row.OpenOrderCount);
+        }).Where(x => x.ShortageQuantity > 0)
+          .OrderByDescending(x => x.ShortageQuantity).ThenBy(x => x.ItemCode).ThenBy(x => x.Unit).ToList();
     }
 
     public IReadOnlyList<PendingOrderAgeingRow> GetPendingOrdersAtLeastDaysOld(int minimumAgeDays = 15)

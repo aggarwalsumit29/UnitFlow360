@@ -126,14 +126,27 @@ public sealed class ProcurementService
         DateTime orderDate, DateTime? expectedDate, IEnumerable<PurchaseRequestCostInput> costs,
         string? supplierReference = null, string? notes = null)
     {
+        using var db = _contextFactory();
+        using var transaction = db.Database.BeginTransaction();
+        var orderNumber = ConvertApprovedRequestToPurchaseOrder(db, requestNumber, supplierId,
+            orderDate, expectedDate, costs, supplierReference, notes);
+        transaction.Commit();
+        return orderNumber;
+    }
+
+    // Allows a caller to include purchase-order creation in a larger atomic workflow.
+    // The caller owns the DbContext and transaction.
+    public string ConvertApprovedRequestToPurchaseOrder(UnitFlow360DbContext db, string requestNumber, int supplierId,
+        DateTime orderDate, DateTime? expectedDate, IEnumerable<PurchaseRequestCostInput> costs,
+        string? supplierReference = null, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(costs);
         var requestedCosts = costs.ToList();
         if (requestedCosts.Any(x => x.UnitCost < 0 || decimal.Round(x.UnitCost, 2) != x.UnitCost)
             || requestedCosts.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("Each item must have one non-negative unit cost with at most 2 decimal places.");
 
-        using var db = _contextFactory();
-        using var transaction = db.Database.BeginTransaction();
         var request = db.PurchaseRequests.Include(x => x.Lines)
             .FirstOrDefault(x => x.RequestNumber == requestNumber)
             ?? throw new InvalidOperationException("Purchase request was not found.");
@@ -175,7 +188,6 @@ public sealed class ProcurementService
         request.PurchaseOrderNumber = order.OrderNumber;
         request.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
-        transaction.Commit();
         return order.OrderNumber;
     }
 

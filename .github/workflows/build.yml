@@ -4,9 +4,9 @@ run-name: UnitFlow360 | PR #${{ github.event.pull_request.number || 'main' }} | 
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, development/procurement-batch-2 ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, development/customer-fulfilment, development/procurement-batch-2 ]
   workflow_dispatch:
 
 permissions:
