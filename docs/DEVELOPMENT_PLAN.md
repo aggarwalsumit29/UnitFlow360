@@ -127,3 +127,19 @@
 ## Working rule
 
 Implement one milestone at a time. Do not mark a feature complete until its acceptance checks pass.
+
+## Batch 3 — Supplier returns and replacements (in progress)
+
+Implemented on `development/supplier-returns-batch-3`:
+- Supplier return records linked to original posted goods-receipt lines.
+- Accepted-quantity limits, supplier matching, duplicate-line and over-return validation.
+- Atomic supplier-return posting with a stock issue movement.
+- Negative on-hand stock protection before posting a return.
+- Replacement purchase-order linkage restricted to the original supplier.
+- Supplier return register and returnable quantity queries.
+- EF Core migration, model snapshot and automated workflow tests.
+
+Still required before Batch 3 is complete:
+- WPF supplier return entry and register screens.
+- Replacement receipt completion and status reconciliation.
+- Windows CI success and packaged build verification.
