@@ -6,8 +6,8 @@
     <Grid Margin="20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="Item-wise Pending Demand" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
-            <TextBlock Text="Consolidated quantities from confirmed and partially dispatched customer orders. Draft orders are excluded." Foreground="#667788" Margin="0,4,0,12"/>
+            <TextBlock Text="Stock Requirement Summary" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+            <TextBlock Text="Outstanding customer demand compared with available stock after reservations. Only items with a shortage are shown." Foreground="#667788" Margin="0,4,0,12"/>
         </StackPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,10">
             <TextBox x:Name="SearchBox" Width="320" Height="34" Padding="8" VerticalContentAlignment="Center"
@@ -21,9 +21,9 @@
                 <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" Width="130"/>
                 <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" Width="*"/>
                 <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="80"/>
-                <DataGridTextColumn Header="Ordered Qty" Binding="{Binding OrderedQuantity, StringFormat=N3}" Width="125"/>
-                <DataGridTextColumn Header="Dispatched Qty" Binding="{Binding DispatchedQuantity, StringFormat=N3}" Width="135"/>
-                <DataGridTextColumn Header="Pending Qty" Binding="{Binding PendingQuantity, StringFormat=N3}" Width="125"/>
+                <DataGridTextColumn Header="Pending Demand" Binding="{Binding PendingDemand, StringFormat=N3}" Width="135"/>
+                <DataGridTextColumn Header="Available Stock" Binding="{Binding AvailableStock, StringFormat=N3}" Width="135"/>
+                <DataGridTextColumn Header="Shortage to Procure" Binding="{Binding ShortageQuantity, StringFormat=N3}" Width="150"/>
                 <DataGridTextColumn Header="Open Orders" Binding="{Binding OpenOrderCount}" Width="110"/>
             </DataGrid.Columns>
         </DataGrid>
