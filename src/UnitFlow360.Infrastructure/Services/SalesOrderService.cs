@@ -4,11 +4,12 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
-public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent);
+public sealed record SalesOrderPartyOption(int Id, string Code, string Name, decimal DefaultDiscountPercent, string? PriceListName);
 public sealed record SalesOrderItemOption(int Id, string Code, string Name, string UnitOfMeasure);
 public sealed record SalesOrderSummaryRow(int Id, string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string PartyCode, string PartyName, string Status, int LineCount, decimal TotalQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetAmount, bool IsOverdue, int DaysToDue);
 public sealed record PartyOrderHistoryRow(string OrderNumber, DateTime OrderDate, DateTime? RequiredByDate, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, decimal NetAmount);
 public sealed record PendingOrderAgeingRow(string OrderNumber, DateTime OrderDate, string PartyCode, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int AgeDays);
+public sealed record PendingItemDemandRow(int ItemId, string ItemCode, string ItemName, string Unit, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity, int OpenOrderCount);
 
 public sealed class SalesOrderService
 {
@@ -45,29 +46,12 @@ public sealed class SalesOrderService
             Status = "Draft"
         };
 
-        foreach (var requested in lines)
-        {
-            if (requested.Quantity <= 0)
-                throw new InvalidOperationException("Every order quantity must be greater than zero.");
-            if (requested.UnitPrice < 0)
-                throw new InvalidOperationException("Unit price cannot be negative.");
-            if (requested.DiscountPercent is < 0 or > 100)
-                throw new InvalidOperationException("Line discount must be between 0 and 100 percent.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
 
-            var item = db.Items.SingleOrDefault(x => x.Id == requested.ItemId && x.IsActive)
-                ?? throw new InvalidOperationException("An order line refers to an inactive or missing item.");
-
-            order.Lines.Add(new SalesOrderLine
-            {
-                ItemId = item.Id,
-                ItemCodeSnapshot = item.Code,
-                ItemNameSnapshot = item.Name,
-                UnitOfMeasureSnapshot = item.UnitOfMeasure,
-                Quantity = decimal.Round(requested.Quantity, 3),
-                UnitPrice = decimal.Round(requested.UnitPrice, 2),
-                DiscountPercent = decimal.Round(requested.DiscountPercent, 2)
-            });
-        }
+        var validatedLines = ValidateLines(db, lines);
+        foreach (var line in validatedLines)
+            order.Lines.Add(line);
 
         if (order.Lines.Count == 0)
             throw new InvalidOperationException("Add at least one item to the order.");
@@ -141,7 +125,7 @@ public sealed class SalesOrderService
         var discount = lines.Sum(x => x.Quantity * x.UnitPrice * x.DiscountPercent / 100m);
         var today = DateTime.Today;
         var due = order.RequiredByDate?.Date;
-        var overdue = order.Status == "Confirmed" && due.HasValue && due.Value < today;
+        var overdue = order.Status is "Confirmed" or "PartiallyDispatched" && due.HasValue && due.Value < today;
         var daysToDue = due.HasValue ? (due.Value - today).Days : 0;
         return new SalesOrderSummaryRow(order.Id, order.OrderNumber, order.OrderDate, order.RequiredByDate,
             order.PartyCodeSnapshot, order.PartyNameSnapshot, order.Status, lines.Count, lines.Sum(x => x.Quantity),
@@ -171,6 +155,54 @@ public sealed class SalesOrderService
                 decimal.Round(gross - discount, 2));
         }).ToList();
     }
+
+    public IReadOnlyList<PendingItemDemandRow> GetPendingItemDemand(string? search = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var orders = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
+            .ToList();
+        var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
+        var dispatched = db.DispatchLines.AsNoTracking().Where(x => lineIds.Contains(x.SalesOrderLineId))
+            .GroupBy(x => x.SalesOrderLineId)
+            .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.LineId, x => x.Quantity);
+        return BuildPendingItemDemand(orders, dispatched, search);
+    }
+
+    public static IReadOnlyList<PendingItemDemandRow> BuildPendingItemDemand(
+        IEnumerable<SalesOrder> orders, IReadOnlyDictionary<int, decimal> dispatched, string? search = null)
+    {
+        ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(dispatched);
+        var lines = orders.SelectMany(order => order.Lines.Select(line => new
+        {
+            OrderNumber = order.OrderNumber,
+            Line = line,
+            Dispatched = dispatched.GetValueOrDefault(line.Id),
+            Pending = Math.Max(0m, line.Quantity - dispatched.GetValueOrDefault(line.Id))
+        }));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            lines = lines.Where(x => x.Line.ItemCodeSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Line.ItemNameSnapshot.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+        // Keep different historical units separate; otherwise a changed item unit could mix unlike quantities.
+        return lines.GroupBy(x => new { x.Line.ItemId, x.Line.UnitOfMeasureSnapshot })
+            .Select(group =>
+            {
+                var first = group.First().Line;
+                var pending = group.Sum(x => x.Pending);
+                var openOrders = group.Where(x => x.Pending > 0).Select(x => x.OrderNumber).Distinct().Count();
+                return new PendingItemDemandRow(first.ItemId, first.ItemCodeSnapshot, first.ItemNameSnapshot,
+                    first.UnitOfMeasureSnapshot, group.Sum(x => x.Line.Quantity), group.Sum(x => x.Dispatched),
+                    pending, openOrders);
+            })
+            .Where(x => x.PendingQuantity > 0)
+            .OrderBy(x => x.ItemCode).ThenBy(x => x.Unit).ToList();
+    }
+
     public IReadOnlyList<PendingOrderAgeingRow> GetPendingOrdersAtLeastDaysOld(int minimumAgeDays = 15)
     {
         if (minimumAgeDays < 0) throw new ArgumentOutOfRangeException(nameof(minimumAgeDays));
@@ -183,23 +215,50 @@ public sealed class SalesOrderService
             .GroupBy(x => x.SalesOrderLineId)
             .Select(g => new { LineId = g.Key, Quantity = g.Sum(y => y.Quantity) })
             .ToDictionary(x => x.LineId, x => x.Quantity);
-        var cutoff = DateTime.Today.AddDays(-minimumAgeDays);
-        return orders.Select(order =>
-        {
-            var ordered = order.Lines.Sum(line => line.Quantity);
-            var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
-            var pending = Math.Max(0m, ordered - sent);
-            return new PendingOrderAgeingRow(order.OrderNumber, order.OrderDate, order.PartyCodeSnapshot,
-                order.PartyNameSnapshot, order.Status, order.Lines.Count, ordered, sent, pending,
-                Math.Max(0, (DateTime.Today - order.OrderDate.Date).Days));
-        }).Where(x => x.PendingQuantity > 0 && x.OrderDate.Date <= cutoff)
-          .OrderByDescending(x => x.AgeDays).ThenBy(x => x.OrderDate).ToList();
+        return BuildPendingOrderAgeing(orders, dispatched, DateTime.Today, minimumAgeDays);
+    }
+
+    public static IReadOnlyList<PendingOrderAgeingRow> BuildPendingOrderAgeing(
+        IEnumerable<SalesOrder> orders, IReadOnlyDictionary<int, decimal> dispatched,
+        DateTime asOfDate, int minimumAgeDays = 15)
+    {
+        ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(dispatched);
+        if (minimumAgeDays < 0) throw new ArgumentOutOfRangeException(nameof(minimumAgeDays));
+
+        var today = asOfDate.Date;
+        var cutoff = today.AddDays(-minimumAgeDays);
+        return orders
+            .Where(order => order.Status is "Confirmed" or "PartiallyDispatched")
+            .Select(order =>
+            {
+                var ordered = order.Lines.Sum(line => line.Quantity);
+                var sent = order.Lines.Sum(line => dispatched.GetValueOrDefault(line.Id));
+                var pending = Math.Max(0m, ordered - sent);
+                return new PendingOrderAgeingRow(order.OrderNumber, order.OrderDate, order.PartyCodeSnapshot,
+                    order.PartyNameSnapshot, order.Status, order.Lines.Count, ordered, sent, pending,
+                    Math.Max(0, (today - order.OrderDate.Date).Days));
+            })
+            .Where(x => x.PendingQuantity > 0 && x.OrderDate.Date <= cutoff)
+            .OrderByDescending(x => x.AgeDays).ThenBy(x => x.OrderDate).ToList();
     }
     public IReadOnlyList<SalesOrderPartyOption> GetActiveParties()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
         return db.Parties.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name)
-            .Select(x => new SalesOrderPartyOption(x.Id, x.Code, x.Name, x.DefaultDiscountPercent)).ToList();
+            .Select(x => new SalesOrderPartyOption(x.Id, x.Code, x.Name, x.DefaultDiscountPercent, x.PriceListName)).ToList();
+    }
+
+    public decimal? GetPriceListPrice(int partyId, int itemId)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var priceListName = db.Parties.AsNoTracking()
+            .Where(x => x.Id == partyId && x.IsActive)
+            .Select(x => x.PriceListName).SingleOrDefault();
+        if (string.IsNullOrWhiteSpace(priceListName)) return null;
+        return db.PriceListEntries.AsNoTracking()
+            .Where(x => x.PriceListName == priceListName.Trim() && x.ItemId == itemId)
+            .Select(x => (decimal?)x.UnitPrice).SingleOrDefault();
     }
 
     public IReadOnlyList<SalesOrderItemOption> GetActiveItems()
@@ -246,6 +305,67 @@ public sealed class SalesOrderService
         transaction.Commit();
     }
 
+    public static bool IsConfirmedOrderAmendable(string status, bool hasDispatches)
+        => status == "Confirmed" && !hasDispatches;
+
+    public static bool IsSamePartyForAmendment(int originalPartyId, int requestedPartyId)
+        => originalPartyId == requestedPartyId;
+
+    public bool CanAmendConfirmedOrder(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) return false;
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        var order = db.SalesOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim());
+        if (order is null || order.Status != "Confirmed") return false;
+        var lineIds = order.Lines.Select(x => x.Id).ToList();
+        return !db.DispatchLines.Any(x => lineIds.Contains(x.SalesOrderLineId));
+    }
+
+    public void AmendConfirmed(string orderNumber, int partyId, DateTime orderDate,
+        DateTime? requiredByDate, string? notes, IEnumerable<SalesOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (string.IsNullOrWhiteSpace(orderNumber))
+            throw new InvalidOperationException("Order number is required.");
+
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var transaction = db.Database.BeginTransaction();
+        var order = db.SalesOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
+            ?? throw new InvalidOperationException("Order not found.");
+
+        var dispatchedLineIds = order.Lines.Select(x => x.Id).ToList();
+        var hasDispatches = db.DispatchLines.Any(x => dispatchedLineIds.Contains(x.SalesOrderLineId));
+        if (!IsConfirmedOrderAmendable(order.Status, hasDispatches))
+            throw new InvalidOperationException("Only confirmed orders with no dispatches can be amended. Orders with any dispatch history must be completed or cancelled.");
+
+        var party = db.Parties.SingleOrDefault(x => x.Id == partyId && x.IsActive)
+            ?? throw new InvalidOperationException("Select an active customer.");
+        if (!IsSamePartyForAmendment(order.PartyId, party.Id))
+            throw new InvalidOperationException("The customer cannot be changed after an order is confirmed. Cancel the order and create a new one for a different customer.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than the order date.");
+
+        var requested = ValidateLines(db, lines);
+        foreach (var oldLine in order.Lines.ToList()) db.SalesOrderLines.Remove(oldLine);
+        order.Lines.Clear();
+        foreach (var line in requested) order.Lines.Add(line);
+
+        order.PartyId = party.Id;
+        order.PartyCodeSnapshot = party.Code;
+        order.PartyNameSnapshot = party.Name;
+        order.OrderDate = orderDate.Date;
+        order.RequiredByDate = requiredByDate?.Date;
+        order.Notes = Clean(notes);
+        order.UpdatedAtUtc = DateTime.UtcNow;
+
+        // Re-check stock against other reservations before persisting the amendment.
+        ValidateAvailableStock(db, order);
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
     public void Cancel(string orderNumber, string? reason = null)
     {
         if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Order number is required.");
@@ -253,13 +373,13 @@ public sealed class SalesOrderService
         var order = db.SalesOrders.SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Order not found.");
         if (order.Status == "Cancelled") throw new InvalidOperationException("This order is already cancelled.");
-        if (order.Status is not ("Draft" or "Confirmed"))
-            throw new InvalidOperationException("This order cannot be cancelled in its current status.");
+        if (order.Status is not ("Draft" or "Confirmed" or "PartiallyDispatched"))
+            throw new InvalidOperationException("Only draft, confirmed, or partially dispatched orders can be cancelled. A fully dispatched order cannot be cancelled.");
+        var cleanReason = NormalizeCancellationReason(reason);
         order.Status = "Cancelled";
-        var cleanReason = Clean(reason);
-        if (cleanReason is not null)
-            order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? "Cancellation: " + cleanReason
-                : order.Notes + Environment.NewLine + "Cancellation: " + cleanReason;
+        var cancellationNote = "Cancellation: " + cleanReason;
+        order.Notes = string.IsNullOrWhiteSpace(order.Notes) ? cancellationNote
+            : order.Notes + Environment.NewLine + cancellationNote;
         order.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
     }
@@ -301,7 +421,7 @@ public sealed class SalesOrderService
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
         var reserved = db.SalesOrderLines.AsNoTracking()
-            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && x.SalesOrder!.Status == "Confirmed")
+            .Where(x => ids.Contains(x.ItemId) && x.SalesOrderId != order.Id && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
             .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
             .ToDictionary(x => x.ItemId, x => x.Quantity);
         foreach (var (itemId, quantity) in quantities)
@@ -310,6 +430,16 @@ public sealed class SalesOrderService
             if (quantity > available)
                 throw new InvalidOperationException($"Insufficient available stock for item ID {itemId}. Available: {available:0.###}; order quantity: {quantity:0.###}.");
         }
+    }
+
+    public static string NormalizeCancellationReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new InvalidOperationException("Enter a cancellation reason.");
+        var value = reason.Trim();
+        if (value.Length > 300)
+            throw new InvalidOperationException("Cancellation reason cannot exceed 300 characters.");
+        return value;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

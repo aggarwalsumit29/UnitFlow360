@@ -1,4 +1,6 @@
-name: Build UnitFlow360
+name: UnitFlow360 CI
+
+run-name: UnitFlow360 | PR #${{ github.event.pull_request.number || 'main' }} | Run #${{ github.run_number }}
 
 on:
   push:
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   build:
+    name: Restore, Build, Test & Package (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Check out proposed commit
@@ -30,19 +33,29 @@ jobs:
       - name: Build
         run: dotnet build src/UnitFlow360.slnx --configuration Release --no-restore
 
-      - name: Test (diagnostic; does not block test builds)
-        continue-on-error: true
+      - name: Test (blocking release gate)
         run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
 
       - name: Publish Windows x64 application
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         run: dotnet publish src/UnitFlow360.App/UnitFlow360.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/UnitFlow360-win-x64
 
       - name: Package Windows build
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         shell: pwsh
         run: Compress-Archive -Path artifacts/UnitFlow360-win-x64/* -DestinationPath artifacts/UnitFlow360-Windows-x64.zip -Force
 
+      - name: Upload pull request test package
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnitFlow360-Windows-x64-PR-${{ github.event.pull_request.number }}
+          path: artifacts/UnitFlow360-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish downloadable build as GitHub Release
-        if: github.event_name != 'pull_request'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

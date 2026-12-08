@@ -31,14 +31,14 @@
                 <Button Grid.Column="3" Content="Add Line" Click="AddLine_Click" Margin="8,0,0,0" Padding="16,7"/>
             </Grid>
         </Border>
-        <DataGrid x:Name="LinesGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="34">
+        <DataGrid x:Name="LinesGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="False" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="34">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" Width="120"/>
-                <DataGridTextColumn Header="Item" Binding="{Binding ItemName}" Width="*"/>
-                <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="80"/>
-                <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity}" Width="110"/>
-                <DataGridTextColumn Header="Unit Cost" Binding="{Binding UnitCost}" Width="110"/>
-                <DataGridTextColumn Header="Line Value" Binding="{Binding LineValue}" Width="120"/>
+                <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" Width="120" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Item" Binding="{Binding ItemName}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="80" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity}" Width="110" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Unit Cost" Binding="{Binding UnitCost, UpdateSourceTrigger=PropertyChanged}" Width="110" IsReadOnly="False"/>
+                <DataGridTextColumn Header="Line Value" Binding="{Binding LineValue}" Width="120" IsReadOnly="True"/>
             </DataGrid.Columns>
         </DataGrid>
         <DockPanel Grid.Row="4" Margin="0,12,0,0">

@@ -16,12 +16,168 @@ public sealed record PurchaseOrderDetail(string OrderNumber, DateTime OrderDate,
 public sealed record GoodsReceiptRegisterRow(string ReceiptNumber, DateTime ReceiptDate, string PurchaseOrderNumber,
     string SupplierName, string? ChallanNumber, int LineCount, decimal AcceptedQuantity, decimal RejectedQuantity);
 
+public sealed record PurchaseRequestLineInput(int ItemId, decimal RequestedQuantity, string? Purpose = null);
+public sealed record PurchaseRequestRegisterRow(string RequestNumber, DateTime RequestDate, DateTime? RequiredByDate,
+    string Status, int LineCount, decimal TotalQuantity, string? PurchaseOrderNumber);
+public sealed record PurchaseRequestDetailLine(int Id, int ItemId, string ItemCode, string ItemName,
+    string Unit, decimal RequestedQuantity, string? Purpose);
+public sealed record PurchaseRequestDetail(string RequestNumber, DateTime RequestDate, DateTime? RequiredByDate,
+    string Status, string? Notes, string? PurchaseOrderNumber, IReadOnlyList<PurchaseRequestDetailLine> Lines);
+public sealed record PurchaseRequestCostInput(int ItemId, decimal UnitCost);
+
 public sealed class ProcurementService
 {
     private readonly Func<UnitFlow360DbContext> _contextFactory;
     public ProcurementService() : this(DatabaseBootstrapper.CreateDbContext) { }
     public ProcurementService(Func<UnitFlow360DbContext> contextFactory)
         => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+
+    public IReadOnlyList<PurchaseRequestRegisterRow> GetPurchaseRequests(string? search = null, string status = "All")
+    {
+        using var db = _contextFactory();
+        var query = db.PurchaseRequests.AsNoTracking().Include(x => x.Lines).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.RequestNumber.Contains(term)
+                || (x.PurchaseOrderNumber != null && x.PurchaseOrderNumber.Contains(term))
+                || x.Lines.Any(line => line.ItemCodeSnapshot.Contains(term) || line.ItemNameSnapshot.Contains(term)));
+        }
+        if (!string.Equals(status, "All", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(x => x.Status == status);
+        return query.OrderByDescending(x => x.RequestDate).ThenByDescending(x => x.Id)
+            .Select(x => new PurchaseRequestRegisterRow(x.RequestNumber, x.RequestDate, x.RequiredByDate,
+                x.Status, x.Lines.Count, x.Lines.Sum(line => line.RequestedQuantity), x.PurchaseOrderNumber))
+            .ToList();
+    }
+
+    public PurchaseRequestDetail? GetPurchaseRequest(string requestNumber)
+    {
+        using var db = _contextFactory();
+        var request = db.PurchaseRequests.AsNoTracking().Include(x => x.Lines)
+            .FirstOrDefault(x => x.RequestNumber == requestNumber);
+        return request is null ? null : new PurchaseRequestDetail(request.RequestNumber, request.RequestDate,
+            request.RequiredByDate, request.Status, request.Notes, request.PurchaseOrderNumber,
+            request.Lines.Select(line => new PurchaseRequestDetailLine(line.Id, line.ItemId, line.ItemCodeSnapshot,
+                line.ItemNameSnapshot, line.UnitOfMeasureSnapshot, line.RequestedQuantity, line.Purpose)).ToList());
+    }
+
+    public string CreatePurchaseRequest(DateTime requestDate, DateTime? requiredByDate,
+        IEnumerable<PurchaseRequestLineInput> lines, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var requested = lines.ToList();
+        if (requested.Count == 0) throw new InvalidOperationException("Add at least one purchase request line.");
+        if (requested.Any(x => x.ItemId <= 0 || x.RequestedQuantity <= 0
+            || decimal.Round(x.RequestedQuantity, 3) != x.RequestedQuantity))
+            throw new InvalidOperationException("Each requested item must have a valid item and a positive quantity with at most 3 decimal places.");
+        if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("An item can appear only once in a purchase request.");
+        if (requiredByDate.HasValue && requiredByDate.Value.Date < requestDate.Date)
+            throw new InvalidOperationException("Required-by date cannot be earlier than request date.");
+        if (requested.Any(x => x.Purpose?.Trim().Length > 300))
+            throw new InvalidOperationException("Line purpose cannot exceed 300 characters.");
+
+        using var db = _contextFactory();
+        var ids = requested.Select(x => x.ItemId).ToList();
+        var items = db.Items.Where(x => ids.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != ids.Count)
+            throw new InvalidOperationException("A purchase request contains an inactive or missing item.");
+        var prefix = $"PR-{requestDate:yyyy}-";
+        var last = db.PurchaseRequests.Where(x => x.RequestNumber.StartsWith(prefix))
+            .Select(x => x.RequestNumber).OrderByDescending(x => x).FirstOrDefault();
+        var next = 1;
+        if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) next = parsed + 1;
+        var request = new PurchaseRequest
+        {
+            RequestNumber = prefix + next.ToString("D6"), RequestDate = requestDate.Date,
+            RequiredByDate = requiredByDate?.Date, Status = "Draft", Notes = Clean(notes)
+        };
+        foreach (var line in requested)
+        {
+            var item = items[line.ItemId];
+            request.Lines.Add(new PurchaseRequestLine
+            {
+                ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                UnitOfMeasureSnapshot = item.UnitOfMeasure, RequestedQuantity = line.RequestedQuantity,
+                Purpose = Clean(line.Purpose)
+            });
+        }
+        db.PurchaseRequests.Add(request);
+        db.SaveChanges();
+        return request.RequestNumber;
+    }
+
+    public void SetPurchaseRequestStatus(string requestNumber, string status)
+    {
+        if (status is not ("Approved" or "Cancelled"))
+            throw new InvalidOperationException("Purchase request status must be Approved or Cancelled.");
+        using var db = _contextFactory();
+        var request = db.PurchaseRequests.FirstOrDefault(x => x.RequestNumber == requestNumber)
+            ?? throw new InvalidOperationException("Purchase request was not found.");
+        if (request.Status != "Draft")
+            throw new InvalidOperationException("Only draft purchase requests can be approved or cancelled.");
+        request.Status = status;
+        request.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+    }
+
+    public string ConvertApprovedRequestToPurchaseOrder(string requestNumber, int supplierId,
+        DateTime orderDate, DateTime? expectedDate, IEnumerable<PurchaseRequestCostInput> costs,
+        string? supplierReference = null, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        var requestedCosts = costs.ToList();
+        if (requestedCosts.Any(x => x.UnitCost < 0 || decimal.Round(x.UnitCost, 2) != x.UnitCost)
+            || requestedCosts.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("Each item must have one non-negative unit cost with at most 2 decimal places.");
+
+        using var db = _contextFactory();
+        using var transaction = db.Database.BeginTransaction();
+        var request = db.PurchaseRequests.Include(x => x.Lines)
+            .FirstOrDefault(x => x.RequestNumber == requestNumber)
+            ?? throw new InvalidOperationException("Purchase request was not found.");
+        if (request.Status != "Approved")
+            throw new InvalidOperationException("Only approved purchase requests can be converted to a purchase order.");
+        if (request.PurchaseOrderNumber is not null)
+            throw new InvalidOperationException("This purchase request has already been converted.");
+        if (expectedDate.HasValue && expectedDate.Value.Date < orderDate.Date)
+            throw new InvalidOperationException("Expected date cannot be earlier than purchase order date.");
+        var supplier = db.Suppliers.FirstOrDefault(x => x.Id == supplierId && x.IsActive)
+            ?? throw new InvalidOperationException("Select an active supplier.");
+        var costMap = requestedCosts.ToDictionary(x => x.ItemId, x => x.UnitCost);
+        var itemIds = request.Lines.Select(x => x.ItemId).ToHashSet();
+        if (costMap.Count != itemIds.Count || !itemIds.SetEquals(costMap.Keys))
+            throw new InvalidOperationException("Enter exactly one unit cost for every requested item.");
+
+        var prefix = $"PO-{orderDate:yyyy}-";
+        var last = db.PurchaseOrders.Where(x => x.OrderNumber.StartsWith(prefix)).Select(x => x.OrderNumber)
+            .OrderByDescending(x => x).FirstOrDefault();
+        var next = 1;
+        if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) next = parsed + 1;
+        var order = new PurchaseOrder
+        {
+            OrderNumber = prefix + next.ToString("D6"), OrderDate = orderDate.Date,
+            ExpectedDate = expectedDate?.Date, SupplierId = supplier.Id,
+            SupplierCodeSnapshot = supplier.Code, SupplierNameSnapshot = supplier.Name,
+            Status = "Draft", SupplierReference = Clean(supplierReference),
+            Notes = Clean(notes) ?? $"Created from purchase request {request.RequestNumber}"
+        };
+        foreach (var line in request.Lines)
+            order.Lines.Add(new PurchaseOrderLine
+            {
+                ItemId = line.ItemId, ItemCodeSnapshot = line.ItemCodeSnapshot,
+                ItemNameSnapshot = line.ItemNameSnapshot, UnitOfMeasureSnapshot = line.UnitOfMeasureSnapshot,
+                OrderedQuantity = line.RequestedQuantity, UnitCost = costMap[line.ItemId]
+            });
+        db.PurchaseOrders.Add(order);
+        request.Status = "Converted";
+        request.PurchaseOrderNumber = order.OrderNumber;
+        request.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+        transaction.Commit();
+        return order.OrderNumber;
+    }
 
     public IReadOnlyList<PurchaseOrderRegisterRow> GetPurchaseOrders(string? search = null, string status = "All")
     {

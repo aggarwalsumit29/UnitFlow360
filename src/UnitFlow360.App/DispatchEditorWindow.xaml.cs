@@ -32,11 +32,16 @@ public partial class DispatchEditorWindow : Window
 
     private void Reload_Click(object sender, RoutedEventArgs e) => LoadLines();
 
+    private void OrderSearch_TextChanged(object sender, TextChangedEventArgs e) => LoadLines();
+
+    private void LinesGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+        => Dispatcher.BeginInvoke(new Action(UpdateSummary));
+
     private void LoadLines()
     {
         _lines.Clear();
         if (PartyBox.SelectedValue is not int partyId) { UpdateSummary(); return; }
-        foreach (var line in _service.GetPendingLinesForParty(partyId))
+        foreach (var line in _service.GetPendingLinesForParty(partyId, OrderSearchBox.Text))
             _lines.Add(line);
         UpdateSummary();
     }

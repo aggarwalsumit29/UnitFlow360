@@ -15,6 +15,19 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
         modelBuilder.HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PriceListEntry", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("PriceListName").UseCollation("NOCASE").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<decimal>("UnitPrice").HasPrecision(18, 2).HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("ItemId");
+            b.HasIndex("PriceListName", "ItemId").IsUnique();
+            b.ToTable("PriceListEntries");
+        });
         modelBuilder.Entity("UnitFlow360.Core.Entities.ItemCategory", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -23,6 +36,11 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<bool>("IsActive").HasColumnType("INTEGER");
             b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("Name").IsUnique(); b.ToTable("ItemCategories");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PriceListEntry", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.Item", b =>
         {
@@ -105,6 +123,95 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.HasKey("Id"); b.HasIndex("SalesOrderId"); b.HasIndex("ItemId"); b.ToTable("SalesOrderLines");
         });
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<string>("PurchaseOrderNumber").HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime?>("RequiredByDate").HasColumnType("TEXT");
+            b.Property<DateTime>("RequestDate").HasColumnType("TEXT");
+            b.Property<string>("RequestNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("RequestNumber").IsUnique();
+            b.HasIndex("Status", "RequestDate");
+            b.ToTable("PurchaseRequests");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequestLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("Purpose").HasMaxLength(300).HasColumnType("TEXT");
+            b.Property<int>("PurchaseRequestId").HasColumnType("INTEGER");
+            b.Property<decimal>("RequestedQuantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("ItemId");
+            b.HasIndex("PurchaseRequestId");
+            b.ToTable("PurchaseRequestLines");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrder", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("OrderNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime>("OrderDate").HasColumnType("TEXT");
+            b.Property<DateTime?>("ExpectedDate").HasColumnType("TEXT");
+            b.Property<int>("SupplierId").HasColumnType("INTEGER");
+            b.Property<string>("SupplierCodeSnapshot").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("SupplierNameSnapshot").IsRequired().HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("SupplierReference").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("OrderNumber").IsUnique(); b.HasIndex("SupplierId", "OrderDate"); b.ToTable("PurchaseOrders");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrderLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("PurchaseOrderId").HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("OrderedQuantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<decimal>("UnitCost").HasPrecision(18, 2).HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("PurchaseOrderId"); b.HasIndex("ItemId"); b.ToTable("PurchaseOrderLines");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceipt", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("ReceiptNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime>("ReceiptDate").HasColumnType("TEXT");
+            b.Property<int>("PurchaseOrderId").HasColumnType("INTEGER");
+            b.Property<string>("PurchaseOrderNumberSnapshot").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<int>("SupplierId").HasColumnType("INTEGER");
+            b.Property<string>("SupplierNameSnapshot").IsRequired().HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("SupplierChallanNumber").HasMaxLength(100).HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("ReceiptNumber").IsUnique(); b.HasIndex("PurchaseOrderId"); b.HasIndex("SupplierId"); b.ToTable("GoodsReceipts");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceiptLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("GoodsReceiptId").HasColumnType("INTEGER");
+            b.Property<int>("PurchaseOrderLineId").HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("AcceptedQuantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<decimal>("RejectedQuantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<string>("RejectionReason").HasMaxLength(500).HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("GoodsReceiptId"); b.HasIndex("PurchaseOrderLineId"); b.HasIndex("ItemId"); b.ToTable("GoodsReceiptLines");
+        });
+
         modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchDocument", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -145,6 +252,45 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("DocumentNumber").IsUnique();
             b.HasIndex("MovementDate"); b.ToTable("StockMovements");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequestLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.PurchaseRequest", "PurchaseRequest").WithMany("Lines")
+                .HasForeignKey("PurchaseRequestId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.Navigation("PurchaseRequest");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrder", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Supplier", null).WithMany()
+                .HasForeignKey("SupplierId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrderLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.PurchaseOrder", "PurchaseOrder").WithMany("Lines")
+                .HasForeignKey("PurchaseOrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("PurchaseOrder");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceipt", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.PurchaseOrder", "PurchaseOrder").WithMany()
+                .HasForeignKey("PurchaseOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Supplier", null).WithMany()
+                .HasForeignKey("SupplierId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("PurchaseOrder");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceiptLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.GoodsReceipt", "GoodsReceipt").WithMany("Lines")
+                .HasForeignKey("GoodsReceiptId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.PurchaseOrderLine", null).WithMany()
+                .HasForeignKey("PurchaseOrderLineId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("GoodsReceipt");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchDocument", b =>
         {
@@ -200,6 +346,9 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.Navigation("StockMovement"); b.Navigation("Item");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b => b.Navigation("Lines"));
+        modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrder", b => b.Navigation("Lines"));
+        modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceipt", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovement", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchDocument", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.ItemCategory", b => b.Navigation("Items"));

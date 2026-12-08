@@ -184,6 +184,11 @@ public partial class MainWindow : Window
 
     private void SalesOrdersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) { }
 
+    private void OpenPendingItemDemand_Click(object sender, RoutedEventArgs e)
+    {
+        new PendingItemDemandWindow { Owner = this }.ShowDialog();
+    }
+
     private void NewSalesOrder_Click(object sender, RoutedEventArgs e)
     {
         if (new SalesOrderEditorWindow { Owner = this }.ShowDialog() == true) LoadSalesOrders();
@@ -194,8 +199,18 @@ public partial class MainWindow : Window
         if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         var order = _salesOrderService.GetOrder(number);
         if (order is null) { MessageBox.Show("Order not found.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (order.Status != "Draft") { MessageBox.Show("Only draft orders can be edited. Confirmed orders must be cancelled and recreated if a correction is needed.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (new SalesOrderEditorWindow(order) { Owner = this }.ShowDialog() == true) LoadSalesOrders();
+        var amendConfirmed = order.Status == "Confirmed";
+        if (order.Status != "Draft" && (!amendConfirmed || !_salesOrderService.CanAmendConfirmedOrder(number)))
+        {
+            MessageBox.Show("Draft orders can be edited. A confirmed order can be amended only before any dispatch has been recorded. Partially dispatched and dispatched orders cannot be amended.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (new SalesOrderEditorWindow(order, amendConfirmed) { Owner = this }.ShowDialog() == true)
+        {
+            LoadSalesOrders();
+            LoadInventory();
+            LoadDashboard();
+        }
     }
 
     private void ConfirmSalesOrder_Click(object sender, RoutedEventArgs e)
@@ -209,9 +224,20 @@ public partial class MainWindow : Window
     private void CancelSalesOrder_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedSalesOrderNumber is not string number) { MessageBox.Show("Select an order first.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (MessageBox.Show("Cancel order " + number + "? Any reservation for this order will be released.", "Cancel order", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        try { _salesOrderService.Cancel(number); LoadSalesOrders(); LoadInventory(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to cancel order", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        var reasonDialog = new CancellationReasonWindow(number) { Owner = this };
+        if (reasonDialog.ShowDialog() != true) return;
+        try
+        {
+            _salesOrderService.Cancel(number, reasonDialog.CancellationReason);
+            LoadSalesOrders();
+            LoadInventory();
+            LoadDashboard();
+            LoadPendingAgeing();
+        }
+        catch (Exception ex)
+        {
+            App.ShowRecoverableError(ex, "Unable to cancel the sales order. No changes were committed.");
+        }
     }
 
 

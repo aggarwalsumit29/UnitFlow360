@@ -43,10 +43,10 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Margin="0,0,0,8">
                 <TextBlock Text="Pending order lines" FontSize="17" FontWeight="SemiBold" Foreground="#17324D"/>
-                <Button DockPanel.Dock="Right" Content="Reload Pending Lines" Click="Reload_Click" Padding="12,6"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><TextBox x:Name="OrderSearchBox" Width="190" Height="32" Padding="7" VerticalContentAlignment="Center" ToolTip="Filter by sales order number" TextChanged="OrderSearch_TextChanged" Margin="0,0,8,0"/><Button Content="Reload Pending Lines" Click="Reload_Click" Padding="12,6"/></StackPanel>
             </DockPanel>
             <DataGrid x:Name="LinesGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
-                      SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+                      SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="36" CellEditEnding="LinesGrid_CellEditEnding">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" IsReadOnly="True" Width="145"/>
                     <DataGridTextColumn Header="Order Date" Binding="{Binding OrderDate, StringFormat=dd-MMM-yyyy}" IsReadOnly="True" Width="105"/>

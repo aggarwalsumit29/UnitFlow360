@@ -12,7 +12,7 @@
         <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="14" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,12,8">
                     <TextBlock Text="Customer *" Foreground="#425466" Margin="0,0,0,4"/>
                     <ComboBox x:Name="PartyBox" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="Party_SelectionChanged"/>
@@ -29,6 +29,9 @@
                     <TextBlock Text="Order notes" Foreground="#425466" Margin="0,0,0,4"/>
                     <TextBox x:Name="NotesBox" Height="48" Padding="7" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="1000"/>
                 </StackPanel>
+                <TextBlock x:Name="CommercialTermsText" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                           Text="Select a customer to load its price list and default discount."
+                           Foreground="#176B87" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
@@ -36,7 +39,7 @@
             <TextBlock Text="Order items" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
             <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                 <WrapPanel VerticalAlignment="Center">
-                    <ComboBox x:Name="ItemBox" Width="280" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,8,6"/>
+                    <ComboBox x:Name="ItemBox" Width="280" Height="34" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="Item_SelectionChanged" Margin="0,0,8,6"/>
                     <TextBox x:Name="QuantityBox" Width="90" Height="34" Padding="7" Text="1" ToolTip="Quantity" Margin="0,0,8,6"/>
                     <TextBox x:Name="UnitPriceBox" Width="110" Height="34" Padding="7" Text="0" ToolTip="Unit price" Margin="0,0,8,6"/>
                     <TextBox x:Name="DiscountBox" Width="95" Height="34" Padding="7" Text="0" ToolTip="Discount percent" Margin="0,0,8,6"/>
@@ -61,7 +64,7 @@
         </Grid>
         <DockPanel Grid.Row="3" LastChildFill="False" Margin="0,12,0,0">
             <Button Content="Cancel" IsCancel="True" Padding="18,8" Margin="0,0,8,0"/>
-            <Button DockPanel.Dock="Right" Content="Save Draft" IsDefault="True" Click="Save_Click" Padding="20,8" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+            <Button x:Name="SaveOrderButton" DockPanel.Dock="Right" Content="Save Draft" IsDefault="True" Click="Save_Click" Padding="20,8" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
         </DockPanel>
     </Grid>
 </Window>

@@ -25,15 +25,18 @@ public partial class SalesOrderEditorWindow : Window
 {
     private readonly SalesOrderService _service = new();
     private readonly SalesOrder? _existing;
+    private readonly bool _isAmendment;
     private readonly ObservableCollection<SalesOrderEditLine> _lines = new();
     private IReadOnlyList<SalesOrderItemOption> _items = Array.Empty<SalesOrderItemOption>();
     private IReadOnlyList<SalesOrderPartyOption> _parties = Array.Empty<SalesOrderPartyOption>();
 
-    public SalesOrderEditorWindow(SalesOrder? existing = null)
+    public SalesOrderEditorWindow(SalesOrder? existing = null, bool isAmendment = false)
     {
         InitializeComponent();
         _existing = existing;
-        HeadingText.Text = existing is null ? "New Sales Order" : "Edit Draft - " + existing.OrderNumber;
+        _isAmendment = isAmendment;
+        HeadingText.Text = existing is null ? "New Sales Order" : (isAmendment ? "Amend Confirmed Order - " : "Edit Draft - ") + existing.OrderNumber;
+        SaveOrderButton.Content = isAmendment ? "Save Amendment" : "Save Draft";
         _parties = _service.GetActiveParties();
         _items = _service.GetActiveItems();
         PartyBox.ItemsSource = _parties;
@@ -60,8 +63,53 @@ public partial class SalesOrderEditorWindow : Window
 
     private void Party_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (PartyBox.SelectedItem is SalesOrderPartyOption party && _lines.Count == 0)
-            DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
+        if (PartyBox.SelectedItem is SalesOrderPartyOption party)
+        {
+            if (_existing is null)
+                DiscountBox.Text = party.DefaultDiscountPercent.ToString("0.##", CultureInfo.CurrentCulture);
+            CommercialTermsText.Text = string.IsNullOrWhiteSpace(party.PriceListName)
+                ? "Default discount: " + party.DefaultDiscountPercent.ToString("0.##") + "%. No price list is assigned; enter item prices manually."
+                : "Price list: " + party.PriceListName + "    Default discount: " + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
+        ApplyPriceListPrice();
+    }
+
+    private void Item_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyPriceListPrice();
+
+    private void ApplyPriceListPrice()
+    {
+        if (_existing is not null)
+        {
+            CommercialTermsText.Text = "Existing order: saved item prices and discounts are retained. Change them only by editing the selected line.";
+            return;
+        }
+
+        if (PartyBox.SelectedItem is not SalesOrderPartyOption party || ItemBox.SelectedValue is not int itemId)
+            return;
+
+        if (string.IsNullOrWhiteSpace(party.PriceListName))
+        {
+            UnitPriceBox.Text = "0";
+            CommercialTermsText.Text = "No price list assigned. Default discount "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%; enter the unit price manually.";
+            return;
+        }
+
+        var price = _service.GetPriceListPrice(party.Id, itemId);
+        if (price.HasValue)
+        {
+            UnitPriceBox.Text = price.Value.ToString("0.00", CultureInfo.CurrentCulture);
+            CommercialTermsText.Text = "Price list: " + party.PriceListName + ". Unit price loaded: "
+                + price.Value.ToString("0.00") + ". Default discount: "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
+        else
+        {
+            UnitPriceBox.Text = "0";
+            CommercialTermsText.Text = "No price is configured for this item in '" + party.PriceListName
+                + "'. Enter the unit price manually; default discount is "
+                + party.DefaultDiscountPercent.ToString("0.##") + "%.";
+        }
     }
 
     private void AddLine_Click(object sender, RoutedEventArgs e)
@@ -122,6 +170,7 @@ public partial class SalesOrderEditorWindow : Window
             if (_lines.Count == 0) throw new InvalidOperationException("Add at least one item to the order.");
             var lines = _lines.Select(x => new SalesOrderLine { ItemId = x.ItemId, Quantity = x.Quantity, UnitPrice = x.UnitPrice, DiscountPercent = x.DiscountPercent }).ToList();
             if (_existing is null) _service.CreateDraft(partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
+            else if (_isAmendment) _service.AmendConfirmed(_existing.OrderNumber, partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
             else _service.UpdateDraft(_existing.OrderNumber, partyId, orderDate, RequiredByPicker.SelectedDate, NotesBox.Text, lines);
             DialogResult = true;
         }

@@ -1,0 +1,16 @@
+<Window x:Class="UnitFlow360.App.CancellationReasonWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cancel Sales Order" Height="300" Width="520" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="22">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock x:Name="HeadingText" FontSize="21" FontWeight="SemiBold" Foreground="#17324D"/>
+        <TextBlock Grid.Row="1" Text="Please record why this order is being cancelled. This reason will be saved in the order history." Foreground="#667788" TextWrapping="Wrap" Margin="0,8,0,10"/>
+        <TextBox x:Name="ReasonBox" Grid.Row="2" Padding="9" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxLength="300" />
+        <DockPanel Grid.Row="3" Margin="0,14,0,0" LastChildFill="False">
+            <Button Content="Back" IsCancel="True" Padding="18,8"/>
+            <Button DockPanel.Dock="Right" Content="Confirm Cancellation" Click="Confirm_Click" Padding="18,8" Background="#A52A2A" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+        </DockPanel>
+    </Grid>
+</Window>

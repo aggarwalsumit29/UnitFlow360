@@ -15,18 +15,23 @@ public partial class ProcurementWindow : Window
         InitializeComponent();
         LoadPurchaseOrders();
         LoadGoodsReceipts();
+        LoadPurchaseRequests();
     }
 
     private string SelectedStatus => (StatusBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
     private string? SelectedOrderNumber => (PurchaseOrdersGrid.SelectedItem as PurchaseOrderRegisterRow)?.OrderNumber;
+    private string? SelectedRequestNumber => (PurchaseRequestsGrid.SelectedItem as PurchaseRequestRegisterRow)?.RequestNumber;
 
     private void LoadPurchaseOrders() => PurchaseOrdersGrid.ItemsSource = _service.GetPurchaseOrders(SearchBox.Text, SelectedStatus);
     private void LoadGoodsReceipts() => GoodsReceiptsGrid.ItemsSource = _service.GetGoodsReceipts(ReceiptSearchBox.Text);
+    private void LoadPurchaseRequests() => PurchaseRequestsGrid.ItemsSource = _service.GetPurchaseRequests(RequestSearchBox.Text, (RequestStatusBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All");
     private void Search_TextChanged(object sender, TextChangedEventArgs e) { if (PurchaseOrdersGrid is not null) LoadPurchaseOrders(); }
     private void Status_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (PurchaseOrdersGrid is not null) LoadPurchaseOrders(); }
     private void ReceiptSearch_TextChanged(object sender, TextChangedEventArgs e) { if (GoodsReceiptsGrid is not null) LoadGoodsReceipts(); }
+    private void RequestSearch_TextChanged(object sender, TextChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }
+    private void RequestStatus_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (PurchaseRequestsGrid is not null) LoadPurchaseRequests(); }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e) { LoadPurchaseOrders(); LoadGoodsReceipts(); }
+    private void Refresh_Click(object sender, RoutedEventArgs e) { LoadPurchaseOrders(); LoadGoodsReceipts(); LoadPurchaseRequests(); }
 
     private void Reports_Click(object sender, RoutedEventArgs e)
     {
@@ -56,6 +61,47 @@ public partial class ProcurementWindow : Window
             { LoadPurchaseOrders(); LoadGoodsReceipts(); }
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Unable to open goods receipt", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void NewPurchaseRequest_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PurchaseRequestEditorWindow { Owner = this }.ShowDialog() == true) LoadPurchaseRequests();
+    }
+
+    private void ApprovePurchaseRequest_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRequestNumber is not string number) { MessageBox.Show("Select a purchase request first."); return; }
+        if (MessageBox.Show($"Approve purchase request {number}?", "Approve Request",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { _service.SetPurchaseRequestStatus(number, "Approved"); LoadPurchaseRequests(); }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "Unable to approve purchase request."); }
+    }
+
+    private void CancelPurchaseRequest_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRequestNumber is not string number) { MessageBox.Show("Select a purchase request first."); return; }
+        if (MessageBox.Show($"Cancel purchase request {number}? This cannot be undone.", "Cancel Request",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { _service.SetPurchaseRequestStatus(number, "Cancelled"); LoadPurchaseRequests(); }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "Unable to cancel purchase request."); }
+    }
+
+    private void ConvertPurchaseRequest_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRequestNumber is not string number) { MessageBox.Show("Select a purchase request first."); return; }
+        try
+        {
+            var request = _service.GetPurchaseRequest(number)
+                ?? throw new InvalidOperationException("Purchase request was not found.");
+            if (request.Status != "Approved")
+                throw new InvalidOperationException("Approve the purchase request before converting it.");
+            if (new PurchaseOrderEditorWindow(request) { Owner = this }.ShowDialog() == true)
+            {
+                LoadPurchaseRequests();
+                LoadPurchaseOrders();
+            }
+        }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "Unable to convert purchase request."); }
     }
 
     private void ExportPurchaseOrders_Click(object sender, RoutedEventArgs e)
