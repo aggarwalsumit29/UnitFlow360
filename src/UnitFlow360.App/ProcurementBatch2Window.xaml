@@ -82,7 +82,7 @@
                             <DataGridTextColumn Header="Returnable" Binding="{Binding Pending, StringFormat=N3}" IsReadOnly="True" Width="100"/>
                             <DataGridTextColumn Header="Return Now" Binding="{Binding ReturnQuantity, UpdateSourceTrigger=LostFocus}" Width="100"/>
                             <DataGridComboBoxColumn Header="Inspection" SelectedValueBinding="{Binding Disposition, UpdateSourceTrigger=PropertyChanged}" Width="125"
-                                ItemsSource="{Binding DataContext.ReturnDispositionOptions, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                ItemsSource="{Binding ReturnDispositionOptions, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         </DataGrid.Columns>
                     </DataGrid>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
