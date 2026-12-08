@@ -83,17 +83,16 @@ public sealed class SupplierQuotationService
         using var db = _factory();
         var request = db.PurchaseRequests.SingleOrDefault(x => x.RequestNumber == requestNumber)
             ?? throw new InvalidOperationException("Purchase request was not found.");
-        return db.SupplierQuotations.AsNoTracking().Include(x => x.Lines)
-            .Where(x => x.PurchaseRequestId == request.Id)
-            .OrderBy(x => x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate * (1m + l.TaxPercent / 100m))
-                + x.FreightCharges + x.OtherCharges)
-            .ThenBy(x => x.DeliveryLeadTimeDays)
-            .Select(x => new SupplierQuotationComparisonRow(x.QuotationNumber, x.SupplierId, x.SupplierNameSnapshot,
+        var quotations = db.SupplierQuotations.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.PurchaseRequestId == request.Id).ToList();
+        return quotations.Select(x =>
+        {
+            var subtotal = x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate);
+            var tax = x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate * l.TaxPercent / 100m);
+            return new SupplierQuotationComparisonRow(x.QuotationNumber, x.SupplierId, x.SupplierNameSnapshot,
                 x.QuotationDate, x.ValidUntil, x.DeliveryLeadTimeDays, x.FreightCharges, x.OtherCharges,
-                x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate),
-                x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate * l.TaxPercent / 100m),
-                x.Lines.Sum(l => l.QuotedQuantity * l.UnitRate * (1m + l.TaxPercent / 100m)) + x.FreightCharges + x.OtherCharges,
-                x.Status)).ToList();
+                subtotal, tax, subtotal + tax + x.FreightCharges + x.OtherCharges, x.Status);
+        }).OrderBy(x => x.LandedTotal).ThenBy(x => x.DeliveryLeadTimeDays).ToList();
     }
 
     public string SelectQuotationAndCreatePurchaseOrder(string quotationNumber, DateTime orderDate, DateTime? expectedDate)
@@ -136,8 +135,8 @@ public sealed class PartyMaterialReturnService
             .Where(x => x.DispatchDocument!.PartyId == partyId && x.DispatchDocument.Status == "Posted").ToList();
         var ids = dispatches.Select(x => x.Id).ToList();
         var returned = db.PartyMaterialReturnLines.AsNoTracking().Where(x => ids.Contains(x.DispatchLineId))
-            .GroupBy(x => x.DispatchLineId).Select(g => new { Id = g.Key, Qty = g.Sum(y => y.Quantity) })
-            .ToDictionary(x => x.Id, x => x.Qty);
+            .ToList().GroupBy(x => x.DispatchLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(y => y.Quantity));
         return dispatches.Select(x => new PartyReturnableLine(x.Id, x.DispatchDocument!.DispatchNumber,
             x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot,
             x.Quantity, returned.GetValueOrDefault(x.Id), Math.Max(0m, x.Quantity - returned.GetValueOrDefault(x.Id))))
@@ -166,8 +165,8 @@ public sealed class PartyMaterialReturnService
             || x.DispatchDocument.Status != "Posted"))
             throw new InvalidOperationException("Every returned item must belong to a posted dispatch for the selected party.");
         var prior = db.PartyMaterialReturnLines.Where(x => ids.Contains(x.DispatchLineId))
-            .GroupBy(x => x.DispatchLineId).Select(g => new { Id = g.Key, Qty = g.Sum(y => y.Quantity) })
-            .ToDictionary(x => x.Id, x => x.Qty);
+            .ToList().GroupBy(x => x.DispatchLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(y => y.Quantity));
         var source = sourceLines.ToDictionary(x => x.Id);
         foreach (var line in inputs)
         {
@@ -225,7 +224,7 @@ public sealed class PartyMaterialReturnService
             query = query.Where(x => x.ReturnNumber.Contains(term) || x.PartyNameSnapshot.Contains(term)
                 || (x.Reference != null && x.Reference.Contains(term)));
         }
-        return query.OrderByDescending(x => x.ReturnDate).ThenByDescending(x => x.Id)
+        return query.OrderByDescending(x => x.ReturnDate).ThenByDescending(x => x.Id).ToList()
             .Select(x => new PartyReturnRegisterRow(x.ReturnNumber, x.ReturnDate, x.PartyNameSnapshot,
                 x.Reference, x.Lines.Count, x.Lines.Sum(y => y.Quantity))).ToList();
     }
