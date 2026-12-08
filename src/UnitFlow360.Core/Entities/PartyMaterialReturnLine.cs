@@ -11,4 +11,5 @@ public sealed class PartyMaterialReturnLine
     public string ItemNameSnapshot { get; set; } = string.Empty;
     public string UnitOfMeasureSnapshot { get; set; } = "Nos";
     public decimal Quantity { get; set; }
+    public string Disposition { get; set; } = "Restock";
 }
