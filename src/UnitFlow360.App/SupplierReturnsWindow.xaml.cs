@@ -128,7 +128,8 @@ public partial class SupplierReturnsWindow : Window
         SelectedReturnText.Text = $"{selected.ReturnNumber} — {selected.SupplierName} — {selected.ReplacementStatus}";
         using var db = DatabaseBootstrapper.CreateDbContext();
         ReplacementPoBox.ItemsSource = db.PurchaseOrders.AsNoTracking()
-            .Where(x => x.SupplierId == selected.SupplierId && x.Status != "Cancelled")
+            .Where(x => x.SupplierId == selected.SupplierId
+                && (x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received"))
             .OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id)
             .Select(x => new ReplacementPurchaseOrderChoice(x.OrderNumber,
                 x.OrderNumber + " — " + x.Status + " — " + x.SupplierNameSnapshot)).ToList();
