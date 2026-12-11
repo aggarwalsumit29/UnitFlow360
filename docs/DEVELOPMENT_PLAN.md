@@ -41,6 +41,8 @@
 - [x] Export inventory balances and item-wise stock ledgers to UTF-8 CSV.
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
 - [x] On-hand, reserved, and available quantities (confirmed customer orders reserve stock; dispatch release remains pending).
+- [x] Separate quarantine balance report; quarantined returns do not inflate usable on-hand stock.
+- [x] Validated quarantine release into usable inventory with transaction-safe movement posting and audit trail.
 - [x] Reorder and low-stock indicators.
 
 **Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
