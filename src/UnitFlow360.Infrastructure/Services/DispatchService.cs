@@ -20,6 +20,7 @@ public sealed class ConsolidatedDispatchLine
     public decimal Ordered { get; init; }
     public decimal PreviouslyDispatched { get; init; }
     public decimal Pending { get; init; }
+    public decimal PackedAvailable { get; init; }
     public decimal DispatchNow { get; set; }
 }
 
@@ -220,15 +221,28 @@ public sealed class DispatchService
             .GroupBy(x => x.SalesOrderLineId)
             .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
             .ToDictionary(x => x.Id, x => x.Quantity);
+        var packLines = db.PackingLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
+            .Select(x => new { x.Id, x.SalesOrderLineId, x.Quantity }).ToList();
+        var packed = packLines.GroupBy(x => x.SalesOrderLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var packIds = packLines.Select(x => x.Id).ToList();
+        var dispatchedPack = db.DispatchLines.AsNoTracking()
+            .Where(x => x.PackingLineId.HasValue && packIds.Contains(x.PackingLineId.Value))
+            .Select(x => new { PackingLineId = x.PackingLineId!.Value, x.Quantity }).ToList();
+        var dispatchedFromPacks = packLines.GroupJoin(dispatchedPack, p => p.Id, d => d.PackingLineId,
+                (p, ds) => new { p.SalesOrderLineId, Quantity = ds.Sum(x => x.Quantity) })
+            .GroupBy(x => x.SalesOrderLineId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         return orders.SelectMany(order => order.Lines.Select(line =>
         {
             var done = shipped.GetValueOrDefault(line.Id);
+            var packedAvailable = Math.Max(0m, packed.GetValueOrDefault(line.Id)
+                - dispatchedFromPacks.GetValueOrDefault(line.Id));
             return new ConsolidatedDispatchLine
             {
                 SalesOrderLineId = line.Id, OrderNumber = order.OrderNumber, OrderDate = order.OrderDate,
                 ItemCode = line.ItemCodeSnapshot, ItemName = line.ItemNameSnapshot,
                 Unit = line.UnitOfMeasureSnapshot, Ordered = line.Quantity,
-                PreviouslyDispatched = done, Pending = line.Quantity - done
+                PreviouslyDispatched = done, Pending = line.Quantity - done, PackedAvailable = packedAvailable
             };
         })).Where(x => x.Pending > 0).ToList();
     }
@@ -262,6 +276,23 @@ public sealed class DispatchService
                 throw new InvalidOperationException($"Dispatch quantity exceeds pending quantity for {sourceById[request.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}.");
         }
 
+        var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
+            .Where(x => ids.Contains(x.SalesOrderLineId))
+            .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        var packLineIds = packLinesForDispatch.Select(x => x.Id).ToList();
+        var dispatchedByPackLine = db.DispatchLines.Where(x => x.PackingLineId.HasValue
+                && packLineIds.Contains(x.PackingLineId.Value))
+            .GroupBy(x => x.PackingLineId!.Value)
+            .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        foreach (var request in requests)
+        {
+            var packedAvailable = packLinesForDispatch.Where(x => x.SalesOrderLineId == request.SalesOrderLineId)
+                .Sum(x => Math.Max(0m, x.Quantity - dispatchedByPackLine.GetValueOrDefault(x.Id)));
+            if (request.Quantity > packedAvailable)
+                throw new InvalidOperationException($"Dispatch quantity exceeds packed and undispatched quantity for {sourceById[request.SalesOrderLineId].ItemCodeSnapshot}. Packed available: {packedAvailable:0.###}.");
+        }
+
         var quantitiesByItem = requests.GroupBy(x => sourceById[x.SalesOrderLineId].ItemId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         var includedOrderIds = sourceLines.Select(x => x.SalesOrderId).Distinct().ToList();
@@ -270,7 +301,8 @@ public sealed class DispatchService
             var movements = db.StockMovementLines.AsNoTracking().Where(x => x.ItemId == itemId)
                 .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var onHand = movements.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
-                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
+                : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
 
             // Exclude all orders represented in this dispatch: their reservations are the
             // only commitments this dispatch is allowed to consume.
@@ -307,12 +339,22 @@ public sealed class DispatchService
         foreach (var request in requests)
         {
             var source = sourceById[request.SalesOrderLineId];
-            dispatch.Lines.Add(new DispatchLine
+            var remaining = request.Quantity;
+            foreach (var packLine in packLinesForDispatch.Where(x => x.SalesOrderLineId == source.Id))
             {
-                SalesOrderLineId = source.Id, ItemId = source.ItemId,
-                ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
-                UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = request.Quantity
-            });
+                var available = Math.Max(0m, packLine.Quantity - dispatchedByPackLine.GetValueOrDefault(packLine.Id));
+                var take = Math.Min(remaining, available);
+                if (take <= 0) continue;
+                dispatch.Lines.Add(new DispatchLine
+                {
+                    SalesOrderLineId = source.Id, PackingLineId = packLine.Id, ItemId = source.ItemId,
+                    ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
+                    UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = take
+                });
+                remaining -= take;
+                if (remaining == 0) break;
+            }
+            if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
         db.StockMovements.Add(new StockMovement
