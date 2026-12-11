@@ -89,11 +89,22 @@ public sealed class CustomerReturnWorkflowTests
         }
 
         var service = new PartyMaterialReturnService(() => new UnitFlow360DbContext(options));
-        var returnNumber = service.ReceiveReturn(partyId, DateTime.Today, new[]
-        {
-            new PartyReturnLineInput(dispatchLineId, 2m, "Restock"),
-            new PartyReturnLineInput(dispatchLineId + 1, 1m, "Quarantine")
-        });
+        var restockReturn = service.ReceiveReturn(partyId, DateTime.Today,
+            new[] { new PartyReturnLineInput(dispatchLineId, 2m, "Restock") });
+        var holdReturn = service.ReceiveReturn(partyId, DateTime.Today,
+            new[] { new PartyReturnLineInput(dispatchLineId, 1m, "Quarantine") });
+
+        var balance = new InventoryService(() => new UnitFlow360DbContext(options))
+            .GetBalances().Single(x => x.ItemId == itemId);
+        Assert.Equal(7m, balance.OnHand);
+        Assert.Equal(7m, balance.Available);
+        Assert.Equal(2m, service.GetReturnableLines(partyId).Single().Pending);
+        var summary = service.GetDispositionSummary();
+        Assert.Equal(2, summary.Count);
+        Assert.Equal(2m, summary.Single(x => x.Disposition == "Restock").TotalQuantity);
+        Assert.Equal(1m, summary.Single(x => x.Disposition == "Quarantine").TotalQuantity);
+        Assert.Equal(2, service.GetReturns().Count);
+        Assert.NotEqual(restockReturn, holdReturn);
     }
 
     [Fact]
