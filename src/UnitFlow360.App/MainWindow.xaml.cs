@@ -84,6 +84,17 @@ public partial class MainWindow : Window
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
     }
 
+    private void OpenStocktake_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new StocktakeWindow { Owner = this };
+        if (window.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+            LoadDashboard();
+        }
+    }
+
     private void ExportInventory_Click(object sender, RoutedEventArgs e)
     {
         var rows = _inventoryService.GetBalances(InventorySearchBox?.Text);
