@@ -1,0 +1,34 @@
+<Window x:Class="UnitFlow360.App.QuarantineReleaseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360 - Quarantine Stock" Height="650" Width="1050"
+        MinHeight="520" MinWidth="850" WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Quarantine Stock &amp; Release" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/>
+            <TextBlock Text="Review inspected customer returns held outside usable stock. Release only quantities that have passed inspection." Foreground="#667788" Margin="0,4,0,0"/>
+        </StackPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+            <TextBox x:Name="SearchBox" Width="320" Height="34" Padding="8" VerticalContentAlignment="Center"
+                     ToolTip="Search item code or name" TextChanged="Search_TextChanged"/>
+            <Button Content="Refresh" Click="Refresh_Click" Padding="14,7" Margin="10,0,0,0"/>
+            <TextBlock x:Name="SummaryText" VerticalAlignment="Center" Margin="18,0,0,0" Foreground="#425466"/>
+        </DockPanel>
+        <DataGrid x:Name="QuarantineGrid" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False"
+                  SelectionMode="Single" SelectionUnit="FullRow" Background="White" BorderBrush="#DCE4EC" RowHeight="38">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" IsReadOnly="True" Width="130"/>
+                <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" IsReadOnly="True" Width="90"/>
+                <DataGridTextColumn Header="Quarantined Qty" Binding="{Binding QuarantinedQuantity, StringFormat=N3}" IsReadOnly="True" Width="150"/>
+                <DataGridTextColumn Header="Release Qty" Binding="{Binding ReleaseQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" Width="140"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <TextBlock Text="Releasing stock transfers it from quarantine into usable on-hand inventory. It does not create new stock." Foreground="#667788" VerticalAlignment="Center"/>
+            <Button DockPanel.Dock="Right" Content="Release Selected Quantities" Click="Release_Click" Padding="18,10"
+                    Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+        </DockPanel>
+    </Grid>
+</Window>

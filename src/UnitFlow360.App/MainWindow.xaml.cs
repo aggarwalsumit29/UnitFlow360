@@ -84,6 +84,15 @@ public partial class MainWindow : Window
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
     }
 
+    private void ManageQuarantine_Click(object sender, RoutedEventArgs e)
+    {
+        if (new QuarantineReleaseWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+        }
+    }
+
     private void ExportInventory_Click(object sender, RoutedEventArgs e)
     {
         var rows = _inventoryService.GetBalances(InventorySearchBox?.Text);
