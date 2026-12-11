@@ -36,6 +36,7 @@ public partial class AddOrderPackingWorkflow : Migration
 
         migrationBuilder.CreateIndex("IX_PackingDocuments_PackingNumber", "PackingDocuments", "PackingNumber", unique: true);
         migrationBuilder.CreateIndex("IX_PackingDocuments_SalesOrderId_PackingDate", "PackingDocuments", new[] { "SalesOrderId", "PackingDate" });
+        migrationBuilder.CreateIndex("IX_PackingDocuments_PartyId", "PackingDocuments", "PartyId");
         migrationBuilder.CreateTable(
             name: "PackingLines",
             columns: table => new
