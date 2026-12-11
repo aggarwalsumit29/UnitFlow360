@@ -96,4 +96,44 @@ public sealed class DatabaseBackupServiceTests
             catch { }
         }
     }
+    [Fact]
+    public void Restore_rejects_unrelated_but_valid_SQLite_database()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "UnitFlow360-BackupTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var databasePath = Path.Combine(directory, "unitflow360.db");
+            var options = new DbContextOptionsBuilder<UnitFlow360DbContext>()
+                .UseSqlite($"Data Source={databasePath};Foreign Keys=True").Options;
+            using (var db = new UnitFlow360DbContext(options))
+            {
+                db.Database.Migrate();
+                db.ItemCategories.Add(new ItemCategory { Name = "Existing UnitFlow Data" });
+                db.SaveChanges();
+            }
+
+            var unrelatedPath = Path.Combine(directory, "unrelated.db");
+            using (var unrelated = new SqliteConnection($"Data Source={unrelatedPath}"))
+            {
+                unrelated.Open();
+                using var command = unrelated.CreateCommand();
+                command.CommandText = "CREATE TABLE RandomData (Id INTEGER PRIMARY KEY);";
+                command.ExecuteNonQuery();
+            }
+
+            var service = new DatabaseBackupService(() => databasePath);
+            Assert.Throws<InvalidDataException>(() => service.RestoreBackup(unrelatedPath));
+
+            using var verify = new UnitFlow360DbContext(options);
+            Assert.Equal("Existing UnitFlow Data", verify.ItemCategories.Single().Name);
+            Assert.Empty(Directory.GetFiles(directory, "*pre-restore*"));
+        }
+        finally
+        {
+            try { Directory.Delete(directory, recursive: true); }
+            catch { }
+        }
+    }
+
 }
