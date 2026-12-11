@@ -70,6 +70,7 @@ public sealed class DatabaseBackupService
         {
             verification.Open();
             EnsureIntegrity(verification);
+            EnsureUnitFlowDatabase(verification);
         }
 
         var safetyPath = BuildSafetyBackupPath(databasePath);
@@ -99,6 +100,17 @@ public sealed class DatabaseBackupService
 
     private static SqliteConnection OpenConnection(string path, SqliteOpenMode mode)
         => new(new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, ForeignKeys = true }.ToString());
+
+    private static void EnsureUnitFlowDatabase(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = @"SELECT COUNT(*) FROM sqlite_master
+            WHERE type = 'table'
+              AND name IN ('__EFMigrationsHistory', 'Items', 'StockMovements');";
+        var requiredTables = Convert.ToInt32(command.ExecuteScalar());
+        if (requiredTables != 3)
+            throw new InvalidDataException("The selected file is a valid SQLite database but is not a compatible UnitFlow360 backup.");
+    }
 
     private static void EnsureIntegrity(SqliteConnection connection)
     {
