@@ -118,7 +118,8 @@ public sealed class ProcurementAnalyticsService
             .Where(x => x.ExpectedDate.HasValue && x.ExpectedDate.Value < asOfDate.Date
                 && (x.Status == "Ordered" || x.Status == "PartiallyReceived")).ToList();
         var ids = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
-        var accepted = db.GoodsReceiptLines.AsNoTracking().Where(x => ids.Contains(x.PurchaseOrderLineId))
+        var accepted = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => ids.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted")
             .GroupBy(x => x.PurchaseOrderLineId).ToDictionary(g => g.Key, g => g.Sum(y => y.AcceptedQuantity));
         return orders.Select(order =>
         {
