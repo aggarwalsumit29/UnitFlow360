@@ -132,12 +132,43 @@ public sealed class SupplierReturnService
             ?? throw new InvalidOperationException("Supplier return was not found.");
         if (doc.Status != "Posted" || doc.ReplacementStatus != "Pending")
             throw new InvalidOperationException("Only a posted return awaiting replacement can be linked.");
-        var po = db.PurchaseOrders.SingleOrDefault(x => x.OrderNumber == purchaseOrderNumber.Trim())
+        var po = db.PurchaseOrders.Include(x => x.Lines)
+            .SingleOrDefault(x => x.OrderNumber == purchaseOrderNumber.Trim())
             ?? throw new InvalidOperationException("Replacement purchase order was not found.");
         if (po.SupplierId != doc.SupplierId)
             throw new InvalidOperationException("Replacement purchase order must belong to the same supplier.");
+        if (po.Status is not ("Ordered" or "PartiallyReceived" or "Received"))
+            throw new InvalidOperationException("Confirm the replacement purchase order before linking it.");
+
+        var orderedByItem = po.Lines.GroupBy(x => x.ItemId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.OrderedQuantity));
+        var alreadyLinked = db.SupplierMaterialReturnLines.AsNoTracking()
+            .Where(x => x.SupplierMaterialReturn != null
+                && x.SupplierMaterialReturn.Status == "Posted"
+                && x.SupplierMaterialReturn.ReplacementPurchaseOrderNumber == po.OrderNumber)
+            .GroupBy(x => x.ItemId)
+            .Select(g => new { ItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionary(x => x.ItemId, x => x.Quantity);
+        var requiredByItem = doc.Lines.GroupBy(x => x.ItemId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        foreach (var required in requiredByItem)
+        {
+            var totalRequired = required.Value + alreadyLinked.GetValueOrDefault(required.Key);
+            if (totalRequired > orderedByItem.GetValueOrDefault(required.Key))
+                throw new InvalidOperationException($"Replacement purchase order does not cover the returned quantity for item ID {required.Key}. Required: {totalRequired:0.###}; ordered: {orderedByItem.GetValueOrDefault(required.Key):0.###}.");
+        }
+
+        var poLineIds = po.Lines.Select(x => x.Id).ToList();
+        var acceptedByLine = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => poLineIds.Contains(x.PurchaseOrderLineId)
+                && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted")
+            .GroupBy(x => x.PurchaseOrderLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.AcceptedQuantity));
+        var fullyReceived = po.Lines.All(x => acceptedByLine.GetValueOrDefault(x.Id) >= x.OrderedQuantity);
+        var partiallyReceived = acceptedByLine.Values.Any(x => x > 0);
         doc.ReplacementPurchaseOrderNumber = po.OrderNumber;
-        doc.ReplacementStatus = "Ordered";
+        doc.ReplacementStatus = fullyReceived ? "Received"
+            : partiallyReceived ? "PartiallyReceived" : "Ordered";
         db.SaveChanges();
     }
 
