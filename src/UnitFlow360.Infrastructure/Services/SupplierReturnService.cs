@@ -8,7 +8,7 @@ public sealed record SupplierReturnLineInput(int GoodsReceiptLineId, decimal Qua
 public sealed record SupplierReturnableLine(int GoodsReceiptLineId, string ReceiptNumber, string PurchaseOrderNumber,
     int ItemId, string ItemCode, string ItemName, string Unit, decimal AcceptedQuantity,
     decimal PreviouslyReturned, decimal PendingReturn);
-public sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate, string SupplierName,
+public sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate, int SupplierId, string SupplierName,
     string Status, string ReplacementStatus, string? ReplacementPurchaseOrderNumber, int LineCount, decimal TotalQuantity);
 
 public sealed class SupplierReturnService
@@ -153,7 +153,7 @@ public sealed class SupplierReturnService
                 || (x.ReplacementPurchaseOrderNumber != null && x.ReplacementPurchaseOrderNumber.Contains(term)));
         }
         return query.OrderByDescending(x => x.ReturnDate).ThenByDescending(x => x.Id).ToList()
-            .Select(x => new SupplierReturnRegisterRow(x.ReturnNumber, x.ReturnDate, x.SupplierNameSnapshot,
+            .Select(x => new SupplierReturnRegisterRow(x.ReturnNumber, x.ReturnDate, x.SupplierId, x.SupplierNameSnapshot,
                 x.Status, x.ReplacementStatus, x.ReplacementPurchaseOrderNumber, x.Lines.Count,
                 x.Lines.Sum(y => y.Quantity))).ToList();
     }
