@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using UnitFlow360.Core.Entities;
 using UnitFlow360.Infrastructure.Data;
 using UnitFlow360.Infrastructure.Services;
+using Xunit;
 
 namespace UnitFlow360.Tests;
 
