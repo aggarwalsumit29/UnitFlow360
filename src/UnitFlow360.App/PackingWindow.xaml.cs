@@ -99,7 +99,7 @@ public partial class PackingWindow : Window
                 throw new InvalidOperationException("Select an open customer order.");
             if (PackingDatePicker.SelectedDate is not DateTime date)
                 throw new InvalidOperationException("Select a packing date.");
-            var requests = _lines.Where(x => x.PackNow > 0)
+            var requests = _lines.Where(x => x.PackNow != 0)
                 .Select(x => new PackingLineRequest(x.SalesOrderLineId, x.PackNow)).ToList();
             var number = _service.CreatePacking(orderNumber, date, requests, NotesBox.Text);
             MessageBox.Show($"Packing document {number} posted successfully.", "UnitFlow360",
