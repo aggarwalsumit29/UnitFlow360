@@ -169,4 +169,41 @@ public sealed class InventoryPersistenceTests
         deleteDb.Items.Remove(await deleteDb.Items.SingleAsync(x => x.Id == itemId));
         await Assert.ThrowsAsync<DbUpdateException>(() => deleteDb.SaveChangesAsync());
     }
+    [Fact]
+    public async Task Stock_register_filters_by_item_document_type_and_inclusive_date_range()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+
+        service.PostMovement("Opening", new DateTime(2026, 12, 1), new[] { (itemId, 20m) }, "Opening balance");
+        service.PostMovement("Receipt", new DateTime(2026, 12, 5), new[] { (itemId, 5m) }, "Supplier GRN");
+        service.PostMovement("Issue", new DateTime(2026, 12, 10), new[] { (itemId, 3m) }, "Production");
+
+        var all = service.GetMovementRegister();
+        Assert.Equal(3, all.Count);
+        Assert.Equal(new[] { "Issue", "Receipt", "Opening" }, all.Select(x => x.MovementType));
+
+        var filtered = service.GetMovementRegister("RM001", "Issue",
+            new DateTime(2026, 12, 10), new DateTime(2026, 12, 10));
+        var row = Assert.Single(filtered);
+        Assert.Equal("RM001", row.ItemCode);
+        Assert.Equal("Issue", row.MovementType);
+        Assert.Equal(3m, row.Quantity);
+        Assert.Equal("Production", row.Reference);
+    }
+
+    [Fact]
+    public async Task Stock_register_rejects_reversed_date_range()
+    {
+        var (connection, options, _) = await CreateDatabase();
+        await using var keepAlive = connection;
+        var service = new InventoryService(() => new UnitFlow360DbContext(options));
+
+        var error = Assert.Throws<InvalidOperationException>(() => service.GetMovementRegister(
+            fromDate: new DateTime(2026, 12, 11), toDate: new DateTime(2026, 12, 10)));
+        Assert.Contains("start date cannot be later", error.Message);
+    }
+
 }
