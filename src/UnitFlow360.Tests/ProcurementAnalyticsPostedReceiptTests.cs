@@ -94,22 +94,22 @@ public sealed class ProcurementAnalyticsPostedReceiptTests
 
         var analytics = new ProcurementAnalyticsService(() => new UnitFlow360DbContext(options));
         var dashboard = analytics.GetDashboard(today);
-        var supplier = Assert.Single(analytics.GetSupplierSummary());
-        var item = Assert.Single(analytics.GetItemPurchaseHistory());
+        var supplierSummary = Assert.Single(analytics.GetSupplierSummary());
+        var itemSummary = Assert.Single(analytics.GetItemPurchaseHistory());
         var overdue = Assert.Single(analytics.GetOverduePurchaseOrders(today));
         var month = analytics.GetMonthlySummary(today.Year)[today.Month - 1];
 
         Assert.Equal(8m, dashboard.TotalPendingQuantity);\n        Assert.Equal(250m, dashboard.CurrentMonthOrderedValue);
         Assert.Equal(2m, dashboard.CurrentMonthAcceptedQuantity);
         Assert.Equal(1m, dashboard.CurrentMonthRejectedQuantity);
-        Assert.Equal(1, supplier.PurchaseOrderCount);\n        Assert.Equal(10m, supplier.OrderedQuantity);\n        Assert.Equal(2m, supplier.AcceptedQuantity);
-        Assert.Equal(8m, supplier.PendingQuantity);
-        Assert.Equal(10m, item.OrderedQuantity);\n        Assert.Equal(2m, item.AcceptedQuantity);
-        Assert.Equal(1m, item.RejectedQuantity);
-        Assert.Equal(8m, item.PendingQuantity);
+        Assert.Equal(1, supplierSummary.PurchaseOrderCount);\n        Assert.Equal(10m, supplierSummary.OrderedQuantity);\n        Assert.Equal(2m, supplierSummary.AcceptedQuantity);
+        Assert.Equal(8m, supplierSummary.PendingQuantity);
+        Assert.Equal(10m, itemSummary.OrderedQuantity);\n        Assert.Equal(2m, itemSummary.AcceptedQuantity);
+        Assert.Equal(1m, itemSummary.RejectedQuantity);
+        Assert.Equal(8m, itemSummary.PendingQuantity);
         Assert.Equal(8m, overdue.PendingQuantity);
         Assert.Equal(1, month.PurchaseOrderCount);\n        Assert.Equal(250m, month.OrderedValue);\n        Assert.Equal(2m, month.AcceptedQuantity);
         Assert.Equal(1m, month.RejectedQuantity);
-        Assert.True(item.ItemId == itemId);
+        Assert.True(itemSummary.ItemId == itemId);
     }
 }
