@@ -39,6 +39,9 @@
 - [x] Stock ledger persistence and item-level on-hand calculation.
 - [x] Item-wise transaction ledger with chronological stock-in, stock-out, and running balance.
 - [x] Export inventory balances and item-wise stock ledgers to UTF-8 CSV.
+- [x] Searchable stock movement register with document, item, reference and notes search.
+- [x] Filter stock movement register by movement type and inclusive date range.
+- [x] Export filtered stock movement register to UTF-8 CSV.
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
 - [x] On-hand, reserved, and available quantities (confirmed customer orders reserve stock; dispatch release remains pending).
 - [x] Reorder and low-stock indicators.
