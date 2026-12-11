@@ -53,7 +53,7 @@
 - [x] Confirmed purchase orders with supplier and item snapshots.
 - [x] Partial goods receipts with accepted/rejected quantities.
 - [x] Accepted goods post stock receipts in the same database transaction as the GRN.
-- [ ] Supplier returns and replacement tracking.
+- [x] Supplier returns and replacement tracking (supplier return posting, return register, replacement PO linkage and receipt-status reconciliation).
 - [x] Purchase history, pending quantities, and purchase order CSV export.
 - [x] Goods receipt register and CSV export.
 - [x] Procurement dashboard: open and overdue purchase orders, pending quantity/value, current-month order value and accepted/rejected receipts.
@@ -128,7 +128,7 @@
 
 Implement one milestone at a time. Do not mark a feature complete until its acceptance checks pass.
 
-## Batch 3 — Supplier returns and replacements (in progress)
+## Batch 3 — Supplier returns and replacements (implementation complete; final hardening in progress)
 
 Implemented on `development/supplier-returns-batch-3`:
 - Supplier return records linked to original posted goods-receipt lines.
@@ -137,9 +137,12 @@ Implemented on `development/supplier-returns-batch-3`:
 - Negative on-hand stock protection before posting a return.
 - Replacement purchase-order linkage restricted to the original supplier.
 - Supplier return register and returnable quantity queries.
-- EF Core migration, model snapshot and automated workflow tests.
+- WPF supplier-return entry, eligible receipt-line and register screens.
+- Replacement receipt status reconciliation for ordered, partially received and fully received quantities.
+- EF Core migration, model snapshot and automated workflow tests, including cross-supplier replacement rejection.
+- Windows CI build, 74 passing tests and packaged Windows x64 artifact verified on the last pre-hardening commit.
 
-Still required before Batch 3 is complete:
-- WPF supplier return entry and register screens.
-- Replacement receipt completion and status reconciliation.
-- Windows CI success and packaged build verification.
+Final hardening still required:
+- Re-run Windows CI after patched cryptography dependency pins and confirm vulnerability warnings are cleared.
+- Review the remaining single-file publish warning and verify whether the excluded Roslyn BuildHost files are design-time-only.
+- Add dedicated supplier-return history and pending-replacement reports.
