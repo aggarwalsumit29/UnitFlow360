@@ -10,6 +10,9 @@ public sealed record InventoryBalanceRow(int ItemId, string ItemCode, string Ite
 public sealed record InventoryItemOption(int Id, string DisplayName);
 public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate,
     string MovementType, string Reference, int LineCount, string Notes);
+public sealed record StockMovementRegisterRow(DateTime MovementDate, string DocumentNumber,
+    string MovementType, string ItemCode, string ItemName, string UnitOfMeasure,
+    decimal Quantity, string Reference, string Notes);
 public sealed record ItemStockLedgerRow(DateTime MovementDate, string DocumentNumber,
     string MovementType, string Reference, decimal StockIn, decimal StockOut, decimal Balance, string Notes);
 
@@ -80,6 +83,52 @@ public sealed class InventoryService
         return db.StockMovements.AsNoTracking().OrderByDescending(x => x.MovementDate)
             .ThenByDescending(x => x.Id).Select(x => new StockLedgerRow(x.DocumentNumber,
                 x.MovementDate, x.MovementType, x.Reference ?? "", x.Lines.Count, x.Notes ?? "")).ToList();
+    }
+
+    public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? search = null,
+        string movementType = "All", DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+            throw new InvalidOperationException("The start date cannot be later than the end date.");
+
+        using var db = CreateContext();
+        var query = db.StockMovementLines.AsNoTracking()
+            .Include(x => x.StockMovement)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(movementType) && movementType != "All")
+            query = query.Where(x => x.StockMovement!.MovementType == movementType);
+        if (fromDate.HasValue)
+        {
+            var start = fromDate.Value.Date;
+            query = query.Where(x => x.StockMovement!.MovementDate >= start);
+        }
+        if (toDate.HasValue)
+        {
+            var endExclusive = toDate.Value.Date.AddDays(1);
+            query = query.Where(x => x.StockMovement!.MovementDate < endExclusive);
+        }
+
+        var rows = query.Select(x => new StockMovementRegisterRow(
+                x.StockMovement!.MovementDate, x.StockMovement.DocumentNumber,
+                x.StockMovement.MovementType, x.ItemCodeSnapshot, x.ItemNameSnapshot,
+                x.UnitOfMeasureSnapshot, x.Quantity, x.StockMovement.Reference ?? "",
+                x.StockMovement.Notes ?? ""))
+            .OrderByDescending(x => x.MovementDate)
+            .ThenByDescending(x => x.DocumentNumber)
+            .ThenBy(x => x.ItemCode)
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            rows = rows.Where(x => x.DocumentNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.ItemCode.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.ItemName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Reference.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Notes.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        return rows;
     }
 
     public IReadOnlyList<ItemStockLedgerRow> GetItemLedger(int itemId)
