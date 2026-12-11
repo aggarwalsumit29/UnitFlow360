@@ -29,7 +29,8 @@ public sealed class ProcurementAnalyticsService
     {
         using var db = _contextFactory();
         var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines).ToList();
-        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt).ToList();
+        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted").ToList();
         var acceptedByLine = receipts.GroupBy(x => x.PurchaseOrderLineId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.AcceptedQuantity));
         var open = orders.Where(x => x.Status is "Ordered" or "PartiallyReceived").ToList();
@@ -64,7 +65,8 @@ public sealed class ProcurementAnalyticsService
         }
         var orders = query.ToList();
         var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
-        var accepted = db.GoodsReceiptLines.AsNoTracking().Where(x => lineIds.Contains(x.PurchaseOrderLineId))
+        var accepted = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => lineIds.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted")
             .GroupBy(x => x.PurchaseOrderLineId).ToDictionary(g => g.Key, g => g.Sum(y => y.AcceptedQuantity));
         return orders.GroupBy(x => new { x.SupplierId, x.SupplierCodeSnapshot, x.SupplierNameSnapshot })
             .Select(g =>
@@ -91,7 +93,8 @@ public sealed class ProcurementAnalyticsService
         }
         var lines = query.ToList();
         var ids = lines.Select(x => x.Id).ToList();
-        var receipts = db.GoodsReceiptLines.AsNoTracking().Where(x => ids.Contains(x.PurchaseOrderLineId)).ToList();
+        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => ids.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted").ToList();
         return lines.GroupBy(x => new { x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot })
             .Select(g =>
             {
@@ -136,7 +139,8 @@ public sealed class ProcurementAnalyticsService
         var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.OrderDate.Year == year).ToList();
         var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
-            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
+            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted"
+                && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
         return Enumerable.Range(1, 12).Select(month =>
         {
             var monthOrders = orders.Where(x => x.OrderDate.Month == month).ToList();
