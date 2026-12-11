@@ -109,14 +109,15 @@ public sealed class InventoryService
             query = query.Where(x => x.StockMovement!.MovementDate < endExclusive);
         }
 
-        var rows = query.Select(x => new StockMovementRegisterRow(
+        var rows = query
+            .OrderByDescending(x => x.StockMovement!.MovementDate)
+            .ThenByDescending(x => x.StockMovement!.DocumentNumber)
+            .ThenBy(x => x.ItemCodeSnapshot)
+            .Select(x => new StockMovementRegisterRow(
                 x.StockMovement!.MovementDate, x.StockMovement.DocumentNumber,
                 x.StockMovement.MovementType, x.ItemCodeSnapshot, x.ItemNameSnapshot,
                 x.UnitOfMeasureSnapshot, x.Quantity, x.StockMovement.Reference ?? "",
                 x.StockMovement.Notes ?? ""))
-            .OrderByDescending(x => x.MovementDate)
-            .ThenByDescending(x => x.DocumentNumber)
-            .ThenBy(x => x.ItemCode)
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(search))
