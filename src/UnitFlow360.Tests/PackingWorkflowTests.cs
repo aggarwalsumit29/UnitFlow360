@@ -84,6 +84,73 @@ public sealed class PackingWorkflowTests
     }
 
     [Fact]
+    public async Task Dispatch_requires_packed_stock_and_links_dispatch_to_consumed_pack_lines()
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var keepAlive = connection;
+        var options = new DbContextOptionsBuilder<UnitFlow360DbContext>().UseSqlite(connection).Options;
+        int partyId;
+        int itemId;
+        int orderLineId;
+        await using (var db = new UnitFlow360DbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var category = new ItemCategory { Name = "Finished Goods" };
+            var party = new Party { Code = "C002", Name = "Packing Customer" };
+            db.AddRange(category, party);
+            await db.SaveChangesAsync();
+            var item = new Item { Code = "FG-002", Name = "Packed Product", CategoryId = category.Id, UnitOfMeasure = "Nos" };
+            db.Items.Add(item);
+            await db.SaveChangesAsync();
+            var order = new SalesOrder
+            {
+                OrderNumber = "SO-2026-000002", PartyId = party.Id,
+                PartyCodeSnapshot = party.Code, PartyNameSnapshot = party.Name,
+                OrderDate = DateTime.Today, Status = "Confirmed",
+                Lines = { new SalesOrderLine
+                {
+                    ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                    UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = 10m, UnitPrice = 50m
+                }}
+            };
+            db.SalesOrders.Add(order);
+            db.StockMovements.Add(new StockMovement
+            {
+                DocumentNumber = "OPEN-1", MovementType = "Opening", MovementDate = DateTime.Today,
+                Lines = { new StockMovementLine
+                {
+                    ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                    UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = 10m
+                }}
+            });
+            await db.SaveChangesAsync();
+            partyId = party.Id;
+            itemId = item.Id;
+            orderLineId = order.Lines.Single().Id;
+        }
+
+        var packing = new PackingService(() => new UnitFlow360DbContext(options));
+        var dispatch = new DispatchService(() => new UnitFlow360DbContext(options));
+        Assert.Throws<InvalidOperationException>(() => dispatch.CreateConsolidatedDispatch(
+            partyId, DateTime.Today, new[] { new DispatchLineRequest(orderLineId, 2m) }));
+        packing.CreatePacking("SO-2026-000002", DateTime.Today,
+            new[] { new PackingLineRequest(orderLineId, 4m) });
+
+        dispatch.CreateConsolidatedDispatch(partyId, DateTime.Today,
+            new[] { new DispatchLineRequest(orderLineId, 2m) });
+        await using var verify = new UnitFlow360DbContext(options);
+        var postedLine = await verify.DispatchLines.Include(x => x.PackingLine).SingleAsync();
+        Assert.NotNull(postedLine.PackingLine);
+        Assert.Equal(2m, postedLine.Quantity);
+        Assert.Equal(2m, Assert.Single(packing.GetPackableLines("SO-2026-000002")).PackedAvailable);
+        Assert.Throws<InvalidOperationException>(() => dispatch.CreateConsolidatedDispatch(
+            partyId, DateTime.Today, new[] { new DispatchLineRequest(orderLineId, 3m) }));
+        var inventory = new InventoryService(() => new UnitFlow360DbContext(options));
+        Assert.Equal(8m, inventory.GetOnHand(itemId));
+    }
+
+    [Fact]
     public void Packable_line_calculation_tracks_packed_not_yet_dispatched_and_remaining_to_pack()
     {
         var line = new SalesOrderLine
