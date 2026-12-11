@@ -103,6 +103,8 @@ public sealed class DispatchService
             ?? throw new InvalidOperationException("Sales order not found.");
         if (order.Status is not ("Confirmed" or "PartiallyDispatched"))
             throw new InvalidOperationException("Only confirmed orders can be dispatched.");
+        if (dispatchDate.Date < order.OrderDate.Date)
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the customer order date.");
         var orderLines = order.Lines.ToDictionary(x => x.Id);
         var requestedIds = lines.Select(x => x.SalesOrderLineId).ToList();
         if (requestedIds.Any(id => !orderLines.ContainsKey(id)))
@@ -120,6 +122,8 @@ public sealed class DispatchService
         var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
             .Where(x => requestedIds.Contains(x.SalesOrderLineId))
             .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        if (packLinesForDispatch.Any(x => x.PackingDocument!.PackingDate.Date > dispatchDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the packing date.");
         var packIds = packLinesForDispatch.Select(x => x.Id).ToList();
         var dispatchedByPack = db.DispatchLines.Where(x => x.PackingLineId.HasValue && packIds.Contains(x.PackingLineId.Value))
             .GroupBy(x => x.PackingLineId!.Value).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
@@ -296,6 +300,8 @@ public sealed class DispatchService
         if (sourceLines.Count != ids.Count || sourceLines.Any(x => x.SalesOrder!.PartyId != partyId
             || x.SalesOrder.Status is not ("Confirmed" or "PartiallyDispatched")))
             throw new InvalidOperationException("All selected lines must belong to this customer and to open confirmed orders.");
+        if (sourceLines.Any(x => dispatchDate.Date < x.SalesOrder!.OrderDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than a selected customer order date.");
 
         var shipped = db.DispatchLines.Where(x => ids.Contains(x.SalesOrderLineId))
             .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
@@ -311,6 +317,8 @@ public sealed class DispatchService
         var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
             .Where(x => ids.Contains(x.SalesOrderLineId))
             .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        if (packLinesForDispatch.Any(x => x.PackingDocument!.PackingDate.Date > dispatchDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the packing date.");
         var packLineIds = packLinesForDispatch.Select(x => x.Id).ToList();
         var dispatchedByPackLine = db.DispatchLines.Where(x => x.PackingLineId.HasValue
                 && packLineIds.Contains(x.PackingLineId.Value))
