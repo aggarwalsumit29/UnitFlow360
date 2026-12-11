@@ -136,6 +136,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel><TextBlock Text="Inventory Overview" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Compare physical stock with quantities reserved for confirmed customer orders and see what remains available." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
             <Button DockPanel.Dock="Right" Content="＋ Record Stock Movement" Click="NewStockMovement_Click" Padding="18,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+            <Button DockPanel.Dock="Right" Content="Physical Stocktake" Click="OpenStocktake_Click" Padding="16,9" Margin="0,0,8,0"/>
         </DockPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,10">
             <TextBox x:Name="InventorySearchBox" Width="360" Height="34" Padding="8" VerticalContentAlignment="Center" HorizontalAlignment="Left" ToolTip="Search item code or name" TextChanged="InventorySearch_TextChanged"/>

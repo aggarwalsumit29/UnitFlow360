@@ -6,7 +6,7 @@ on:
   push:
     branches: [ main, development/procurement-batch-2 ]
   pull_request:
-    branches: [ main, development/customer-fulfilment, development/procurement-batch-2 ]
+    branches: [ main, development/customer-fulfilment, development/procurement-batch-2, development/physical-stocktake-batch-8 ]
   workflow_dispatch:
 
 permissions:
