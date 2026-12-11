@@ -76,16 +76,19 @@ public sealed class SupplierReturnWorkflowTests
             .GetBalances().Single(x => x.ItemId == itemId).OnHand);
         Assert.Equal(7m, service.GetReturnableLines(supplierId).Single().PendingReturn);
 
-        var replacementPo = new ProcurementService(() => new UnitFlow360DbContext(options))
-            .CreateDraftPurchaseOrder(supplierId, DateTime.Today, DateTime.Today.AddDays(2),
-                new[] { new PurchaseOrderLineInput(itemId, 3m, 50m) });
+        var procurement = new ProcurementService(() => new UnitFlow360DbContext(options));
+        var insufficientReplacementPo = procurement.CreateDraftPurchaseOrder(supplierId, DateTime.Today,
+            DateTime.Today.AddDays(2), new[] { new PurchaseOrderLineInput(itemId, 2m, 50m) });
+        procurement.ConfirmPurchaseOrder(insufficientReplacementPo);
+        Assert.Throws<InvalidOperationException>(() => service.LinkReplacementPurchaseOrder(number, insufficientReplacementPo));
+
+        var replacementPo = procurement.CreateDraftPurchaseOrder(supplierId, DateTime.Today, DateTime.Today.AddDays(2),
+            new[] { new PurchaseOrderLineInput(itemId, 3m, 50m) });
+        procurement.ConfirmPurchaseOrder(replacementPo);
         service.LinkReplacementPurchaseOrder(number, replacementPo);
         var registerRow = Assert.Single(service.GetRegister(number));
         Assert.Equal("Ordered", registerRow.ReplacementStatus);
         Assert.Equal(replacementPo, registerRow.ReplacementPurchaseOrderNumber);
-
-        var procurement = new ProcurementService(() => new UnitFlow360DbContext(options));
-        procurement.ConfirmPurchaseOrder(replacementPo);
         var replacementLineId = Assert.Single(procurement.GetPurchaseOrder(replacementPo)!.Lines).Id;
 
         procurement.ReceiveGoods(replacementPo, DateTime.Today,
