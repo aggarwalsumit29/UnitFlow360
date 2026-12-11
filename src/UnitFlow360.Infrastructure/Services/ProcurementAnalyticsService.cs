@@ -28,7 +28,8 @@ public sealed class ProcurementAnalyticsService
     public ProcurementDashboardSummary GetDashboard(DateTime asOfDate)
     {
         using var db = _contextFactory();
-        var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines).ToList();
+        var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status is "Ordered" or "PartiallyReceived" or "Received").ToList();
         var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
             .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted").ToList();
         var acceptedByLine = receipts.GroupBy(x => x.PurchaseOrderLineId)
@@ -55,7 +56,8 @@ public sealed class ProcurementAnalyticsService
     public IReadOnlyList<SupplierPurchaseSummary> GetSupplierSummary(DateTime? fromDate = null, DateTime? toDate = null, string? search = null)
     {
         using var db = _contextFactory();
-        var query = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines).AsQueryable();
+        var query = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status is "Ordered" or "PartiallyReceived" or "Received").AsQueryable();
         if (fromDate.HasValue) query = query.Where(x => x.OrderDate >= fromDate.Value.Date);
         if (toDate.HasValue) query = query.Where(x => x.OrderDate < toDate.Value.Date.AddDays(1));
         if (!string.IsNullOrWhiteSpace(search))
@@ -83,7 +85,9 @@ public sealed class ProcurementAnalyticsService
     public IReadOnlyList<ItemPurchaseHistoryRow> GetItemPurchaseHistory(DateTime? fromDate = null, DateTime? toDate = null, string? search = null)
     {
         using var db = _contextFactory();
-        var query = db.PurchaseOrderLines.AsNoTracking().Include(x => x.PurchaseOrder).AsQueryable();
+        var query = db.PurchaseOrderLines.AsNoTracking().Include(x => x.PurchaseOrder)
+            .Where(x => x.PurchaseOrder != null
+                && (x.PurchaseOrder.Status is "Ordered" or "PartiallyReceived" or "Received")).AsQueryable();
         if (fromDate.HasValue) query = query.Where(x => x.PurchaseOrder != null && x.PurchaseOrder.OrderDate >= fromDate.Value.Date);
         if (toDate.HasValue) query = query.Where(x => x.PurchaseOrder != null && x.PurchaseOrder.OrderDate < toDate.Value.Date.AddDays(1));
         if (!string.IsNullOrWhiteSpace(search))
@@ -138,7 +142,8 @@ public sealed class ProcurementAnalyticsService
     {
         using var db = _contextFactory();
         var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
-            .Where(x => x.OrderDate.Year == year).ToList();
+            .Where(x => x.OrderDate.Year == year
+                && (x.Status is "Ordered" or "PartiallyReceived" or "Received")).ToList();
         var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
             .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted"
                 && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
