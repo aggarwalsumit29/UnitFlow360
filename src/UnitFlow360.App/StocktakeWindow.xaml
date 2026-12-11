@@ -30,7 +30,7 @@
                 <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" IsReadOnly="True" Width="80"/>
                 <DataGridTextColumn Header="System Qty" Binding="{Binding SystemQuantity, StringFormat=N3}" IsReadOnly="True" Width="120"/>
                 <DataGridTextColumn Header="Physical Count" Binding="{Binding CountedQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" Width="140"/>
-                <DataGridTextColumn Header="Variance" Binding="{Binding Variance, StringFormat={}{0:+0.###;-0.###;0}}" IsReadOnly="True" Width="120"/>
+                <DataGridTextColumn Header="Variance" Binding="{Binding Variance, StringFormat=N3}" IsReadOnly="True" Width="120"/>
             </DataGrid.Columns>
         </DataGrid>
         <DockPanel Grid.Row="3" Margin="0,14,0,0">
