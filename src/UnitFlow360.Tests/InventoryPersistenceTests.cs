@@ -169,4 +169,89 @@ public sealed class InventoryPersistenceTests
         deleteDb.Items.Remove(await deleteDb.Items.SingleAsync(x => x.Id == itemId));
         await Assert.ThrowsAsync<DbUpdateException>(() => deleteDb.SaveChangesAsync());
     }
+
+    [Fact]
+    public async Task Quarantine_is_excluded_from_usable_stock_and_release_transfers_it_once()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        var date = new DateTime(2026, 12, 11);
+        InventoryService Service() => new(() => new UnitFlow360DbContext(options));
+        var service = Service();
+        service.PostMovement("Opening", date, new[] { (itemId, 10m) }, "Opening stock");
+
+        await using (var db = new UnitFlow360DbContext(options))
+        {
+            db.StockMovements.Add(new StockMovement
+            {
+                DocumentNumber = "ST-2026-000002", MovementType = "Quarantine",
+                MovementDate = date, Reference = "PRT-2026-000001",
+                Lines = { new StockMovementLine
+                {
+                    ItemId = itemId, ItemCodeSnapshot = "RM001", ItemNameSnapshot = "Steel Rod",
+                    UnitOfMeasureSnapshot = "Kg", Quantity = 3m
+                }}
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(10m, service.GetOnHand(itemId));
+        Assert.Equal(10m, Assert.Single(service.GetBalances()).OnHand);
+        Assert.Equal(3m, Assert.Single(service.GetQuarantinedBalances()).QuarantinedQuantity);
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            service.ReleaseQuarantinedStock(date, new[] { (itemId, 3.001m) }));
+        Assert.Contains("Release quantity exceeds quarantine balance", error.Message);
+        Assert.Equal(10m, service.GetOnHand(itemId));
+        Assert.Equal(3m, Assert.Single(service.GetQuarantinedBalances()).QuarantinedQuantity);
+
+        var releaseNumber = service.ReleaseQuarantinedStock(date, new[] { (itemId, 2m) },
+            "Inspection clearance", "Passed inspection");
+        Assert.Equal("ST-2026-000003", releaseNumber);
+        Assert.Equal(12m, service.GetOnHand(itemId));
+        Assert.Equal(12m, Assert.Single(service.GetBalances()).OnHand);
+        Assert.Equal(1m, Assert.Single(service.GetQuarantinedBalances()).QuarantinedQuantity);
+
+        service.ReleaseQuarantinedStock(date, new[] { (itemId, 1m) });
+        Assert.Equal(13m, service.GetOnHand(itemId));
+        Assert.Empty(service.GetQuarantinedBalances());
+
+        var ledger = service.GetItemLedger(itemId);
+        Assert.Equal(new[] { 10m, 0m, 2m, 1m }, ledger.Select(x => x.StockIn));
+        Assert.Equal(new[] { 0m, 0m, 0m, 0m }, ledger.Select(x => x.StockOut));
+        Assert.Equal(new[] { 10m, 10m, 12m, 13m }, ledger.Select(x => x.Balance));
+        Assert.Equal("QuarantineRelease", ledger[2].MovementType);
+    }
+
+    [Fact]
+    public async Task Quarantine_release_rejects_duplicate_item_lines_and_invalid_quantities()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        var service = new InventoryService(() => new UnitFlow360DbContext(options));
+        var date = new DateTime(2026, 12, 11);
+        await using (var db = new UnitFlow360DbContext(options))
+        {
+            db.StockMovements.Add(new StockMovement
+            {
+                DocumentNumber = "ST-2026-000010", MovementType = "Quarantine",
+                MovementDate = date,
+                Lines = { new StockMovementLine
+                {
+                    ItemId = itemId, ItemCodeSnapshot = "RM001", ItemNameSnapshot = "Steel Rod",
+                    UnitOfMeasureSnapshot = "Kg", Quantity = 5m
+                }}
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Throws<InvalidOperationException>(() => service.ReleaseQuarantinedStock(date,
+            new[] { (itemId, 1m), (itemId, 1m) }));
+        Assert.Throws<InvalidOperationException>(() => service.ReleaseQuarantinedStock(date,
+            new[] { (itemId, 0m) }));
+        Assert.Throws<InvalidOperationException>(() => service.ReleaseQuarantinedStock(date,
+            new[] { (itemId, 1.0001m) }));
+        Assert.Equal(5m, Assert.Single(service.GetQuarantinedBalances()).QuarantinedQuantity);
+        Assert.Equal(0m, service.GetOnHand(itemId));
+    }
 }
