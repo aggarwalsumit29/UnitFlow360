@@ -253,7 +253,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
             b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
             b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
-            b.HasKey("Id"); b.HasIndex("PackingNumber").IsUnique(); b.HasIndex("SalesOrderId", "PackingDate"); b.ToTable("PackingDocuments");
+            b.HasKey("Id"); b.HasIndex("PackingNumber").IsUnique(); b.HasIndex("SalesOrderId", "PackingDate"); b.HasIndex("PartyId"); b.ToTable("PackingDocuments");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.PackingLine", b =>
         {
