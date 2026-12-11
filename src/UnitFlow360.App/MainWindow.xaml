@@ -17,7 +17,7 @@
                     <TextBlock Text="UnitFlow360" Foreground="White" FontSize="25" FontWeight="SemiBold"/>
                     <TextBlock Text="Manufacturing &amp; Business Management" Foreground="#D7E3EE" FontSize="12" Margin="0,3,0,0"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="MASTER MANAGEMENT" Foreground="#D7E3EE" VerticalAlignment="Center" FontSize="12" Margin="0,0,14,0"/><Button Content="Procurement" Click="OpenProcurement_Click" Padding="14,8" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/></StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="MASTER MANAGEMENT" Foreground="#D7E3EE" VerticalAlignment="Center" FontSize="12" Margin="0,0,14,0"/><Button Content="Packing" Click="OpenPacking_Click" Padding="14,8" Margin="0,0,8,0" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Procurement" Click="OpenProcurement_Click" Padding="14,8" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
         </Border>
 
