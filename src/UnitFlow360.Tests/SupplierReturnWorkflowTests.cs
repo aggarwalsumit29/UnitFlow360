@@ -83,6 +83,18 @@ public sealed class SupplierReturnWorkflowTests
         var registerRow = Assert.Single(service.GetRegister(number));
         Assert.Equal("Ordered", registerRow.ReplacementStatus);
         Assert.Equal(replacementPo, registerRow.ReplacementPurchaseOrderNumber);
+
+        var procurement = new ProcurementService(() => new UnitFlow360DbContext(options));
+        procurement.ConfirmPurchaseOrder(replacementPo);
+        var replacementLineId = Assert.Single(procurement.GetPurchaseOrder(replacementPo)!.Lines).Id;
+
+        procurement.ReceiveGoods(replacementPo, DateTime.Today,
+            new[] { new GoodsReceiptLineInput(replacementLineId, 1m, 0m, null) });
+        Assert.Equal("PartiallyReceived", Assert.Single(service.GetRegister(number)).ReplacementStatus);
+
+        procurement.ReceiveGoods(replacementPo, DateTime.Today,
+            new[] { new GoodsReceiptLineInput(replacementLineId, 2m, 0m, null) });
+        Assert.Equal("Received", Assert.Single(service.GetRegister(number)).ReplacementStatus);
     }
 
     [Fact]
