@@ -221,6 +221,10 @@ public sealed class InventoryService
         if (items.Count != ids.Count)
             throw new InvalidOperationException("A stocktake line refers to an inactive or missing item.");
 
+        var latestMovementDate = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
+            .Select(x => x.StockMovement!.MovementDate).OrderByDescending(x => x).FirstOrDefault();
+        if (latestMovementDate > countDate.Date)
+            throw new InvalidOperationException($"The selected count date is earlier than a stock movement ({latestMovementDate:yyyy-MM-dd}) for one or more selected items. Use a count date on or after the latest movement.");
         var oldLines = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
