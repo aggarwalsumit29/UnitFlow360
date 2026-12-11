@@ -57,7 +57,7 @@ public sealed class ProcurementAnalyticsService
     {
         using var db = _contextFactory();
         var query = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
-            .Where(x => x.Status is "Ordered" or "PartiallyReceived" or "Received").AsQueryable();
+            .Where(x => x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received").AsQueryable();
         if (fromDate.HasValue) query = query.Where(x => x.OrderDate >= fromDate.Value.Date);
         if (toDate.HasValue) query = query.Where(x => x.OrderDate < toDate.Value.Date.AddDays(1));
         if (!string.IsNullOrWhiteSpace(search))
