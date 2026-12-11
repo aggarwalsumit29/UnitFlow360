@@ -72,6 +72,25 @@
                     <DataGrid x:Name="MonthlyGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
                 </Grid>
             </TabItem>
+            <TabItem Header="Supplier Returns" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBox x:Name="SupplierReturnSearchBox" Width="260" Height="32" Padding="7" VerticalContentAlignment="Center" ToolTip="Return number, supplier or replacement PO"/>
+                        <Button Content="Apply" Click="SupplierReturnRefresh_Click" Margin="8,0,0,0" Padding="14,5"/>
+                        <Button Content="Export CSV" Click="SupplierReturnExport_Click" Margin="8,0,0,0" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="SupplierReturnGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Pending Replacements" Padding="14,7">
+                <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Returns not yet marked as fully received against their replacement purchase order." VerticalAlignment="Center" Foreground="#667788"/>
+                        <Button DockPanel.Dock="Right" Content="Export CSV" Click="PendingReplacementExport_Click" Padding="14,5"/>
+                    </DockPanel>
+                    <DataGrid x:Name="PendingReplacementGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" Background="White"/>
+                </Grid>
+            </TabItem>
         </TabControl>
     </Grid>
 </Window>
