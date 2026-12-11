@@ -31,6 +31,8 @@ public partial class StocktakeWindow : Window
 
     private void LoadRows()
     {
+        var existingCounts = _rows.Where(x => x.CountedQuantity.HasValue)
+            .ToDictionary(x => x.ItemId, x => x.CountedQuantity);
         _rows.Clear();
         foreach (var item in _service.GetStocktakeItems(SearchBox?.Text))
             _rows.Add(new StocktakeCountRow
@@ -39,7 +41,8 @@ public partial class StocktakeWindow : Window
                 ItemCode = item.ItemCode,
                 ItemName = item.ItemName,
                 UnitOfMeasure = item.UnitOfMeasure,
-                SystemQuantity = item.SystemQuantity
+                SystemQuantity = item.SystemQuantity,
+                CountedQuantity = existingCounts.GetValueOrDefault(item.ItemId)
             });
         StatusText.Text = $"{_rows.Count} active item(s). Enter physical counts for checked items only.";
     }
@@ -73,6 +76,12 @@ public partial class StocktakeWindow : Window
             return;
         }
         var differences = _rows.Count(x => x.Variance.HasValue && x.Variance.Value != 0m);
+        if (differences == 0)
+        {
+            MessageBox.Show("The entered physical counts match the current system quantities. No adjustment is required.",
+                "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         if (MessageBox.Show($"Post the physical stocktake for {counts.Count} counted item(s), including {differences} difference(s)? This will update the stock ledger and cannot be silently edited later.",
                 "Confirm stocktake", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
