@@ -62,6 +62,7 @@
 - [x] Overdue purchase order report with pending lines, quantity, value and days overdue.
 - [x] Calendar-year monthly purchase and receipt summary with all 12 months represented.
 - [x] CSV exports for supplier, item, overdue and monthly procurement reports.
+- [x] Supplier return register and pending replacement reports with CSV exports.
 
 **Acceptance:** partial receipts update outstanding purchase quantities correctly.
 
@@ -145,4 +146,4 @@ Implemented on `development/supplier-returns-batch-3`:
 Final hardening still required:
 - Re-run Windows CI after patched cryptography dependency pins and confirm vulnerability warnings are cleared.
 - Review the remaining single-file publish warning and verify whether the excluded Roslyn BuildHost files are design-time-only.
-- Add dedicated supplier-return history and pending-replacement reports.
+- Complete final hardening and Windows user-acceptance testing.
