@@ -43,6 +43,16 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenCustomerReturns_Click(object sender, RoutedEventArgs e)
+    {
+        if (new CustomerReturnsWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+            LoadDashboard();
+        }
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;

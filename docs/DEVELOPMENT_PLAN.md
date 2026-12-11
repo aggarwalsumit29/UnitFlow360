@@ -101,7 +101,7 @@
 
 ## Milestone 6 — Returns, reports, and dashboard
 
-- Sales returns and inspection disposition.
+- [x] Customer returns and inspection disposition: dispatch-linked returns, cumulative partial-return controls, five inspection outcomes, restock-only usable stock posting, return register and disposition CSV summary.
 - Inventory and stock-ledger reports.
 - [x] Customer-wise order history showing order date, status, line count, ordered quantity, dispatched quantity, pending quantity and net amount.
 - [x] Export customer-wise order history to CSV.
