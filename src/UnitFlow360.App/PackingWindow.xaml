@@ -47,6 +47,7 @@
         <DockPanel Grid.Row="3" Margin="0,14,0,0">
             <TextBlock x:Name="SummaryText" Foreground="#667788" VerticalAlignment="Center" Text="Select an order to load remaining lines."/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Packing Register" Click="Register_Click" Padding="14,8" Margin="0,0,8,0"/>
                 <Button Content="Refresh Orders" Click="Refresh_Click" Padding="14,8" Margin="0,0,8,0"/>
                 <Button Content="Close" IsCancel="True" Padding="18,8" Margin="0,0,8,0"/>
                 <Button Content="Post Packing" Click="Post_Click" Padding="20,8" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
