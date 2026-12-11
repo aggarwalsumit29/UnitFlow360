@@ -249,7 +249,7 @@ public sealed class InventoryService
             MovementType = "StocktakeDelta",
             MovementDate = countDate.Date,
             Reference = Clean(reference) ?? "Physical stocktake",
-            Notes = Clean(notes) ?? $"Physical count adjustment; {differences.Count} item(s) adjusted."
+            Notes = Clean(notes) ?? "Physical count adjustment; " + string.Join("; ", differences.Select(x => $"{items[x.ItemId].Code}: {x.SystemQuantity:0.###} -> {x.CountedQuantity:0.###} (variance {x.Delta:+0.###;-0.###;0})"))
         };
         foreach (var difference in differences)
         {
