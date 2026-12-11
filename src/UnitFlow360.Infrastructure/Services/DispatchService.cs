@@ -111,6 +111,21 @@ public sealed class DispatchService
                 throw new InvalidOperationException($"Dispatch quantity exceeds pending quantity for {orderLines[line.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}.");
         }
 
+        var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
+            .Where(x => requestedIds.Contains(x.SalesOrderLineId))
+            .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        var packIds = packLinesForDispatch.Select(x => x.Id).ToList();
+        var dispatchedByPack = db.DispatchLines.Where(x => x.PackingLineId.HasValue && packIds.Contains(x.PackingLineId.Value))
+            .GroupBy(x => x.PackingLineId!.Value).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        foreach (var request in lines)
+        {
+            var packedAvailable = packLinesForDispatch.Where(x => x.SalesOrderLineId == request.SalesOrderLineId)
+                .Sum(x => Math.Max(0m, x.Quantity - dispatchedByPack.GetValueOrDefault(x.Id)));
+            if (request.Quantity > packedAvailable)
+                throw new InvalidOperationException($"Dispatch quantity exceeds packed and undispatched quantity for {orderLines[request.SalesOrderLineId].ItemCodeSnapshot}. Packed available: {packedAvailable:0.###}.");
+        }
+
         var prefix = $"DSP-{dispatchDate:yyyy}-";
         var last = db.DispatchDocuments.Where(x => x.DispatchNumber.StartsWith(prefix))
             .Select(x => x.DispatchNumber).OrderByDescending(x => x).FirstOrDefault();
@@ -127,12 +142,22 @@ public sealed class DispatchService
         foreach (var request in lines)
         {
             var source = orderLines[request.SalesOrderLineId];
-            dispatch.Lines.Add(new DispatchLine
+            var remaining = request.Quantity;
+            foreach (var packLine in packLinesForDispatch.Where(x => x.SalesOrderLineId == source.Id))
             {
-                SalesOrderLineId = source.Id, ItemId = source.ItemId,
-                ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
-                UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = request.Quantity
-            });
+                var available = Math.Max(0m, packLine.Quantity - dispatchedByPack.GetValueOrDefault(packLine.Id));
+                var take = Math.Min(remaining, available);
+                if (take <= 0) continue;
+                dispatch.Lines.Add(new DispatchLine
+                {
+                    SalesOrderLineId = source.Id, PackingLineId = packLine.Id, ItemId = source.ItemId,
+                    ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
+                    UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = take
+                });
+                remaining -= take;
+                if (remaining == 0) break;
+            }
+            if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
         db.SaveChanges();
@@ -156,7 +181,8 @@ public sealed class DispatchService
         {
             var onHand = onHandLines.Where(x => x.ItemId == itemId).Sum(x =>
                 x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity :
-                x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+                x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity :
+                x.Type == "StocktakeDelta" ? x.Quantity : 0m);
             if (qty > onHand) throw new InvalidOperationException("Dispatch quantity exceeds physical stock on hand.");
 
             // Preserve quantities committed to every other confirmed/partially dispatched order.
