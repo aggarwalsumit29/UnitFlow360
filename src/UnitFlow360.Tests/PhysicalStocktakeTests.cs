@@ -79,6 +79,19 @@ public sealed class PhysicalStocktakeTests
     }
 
     [Fact]
+    public async Task Stocktake_rejects_a_count_date_before_a_later_stock_movement()
+    {
+        var (connection, options, itemId) = await CreateDatabase();
+        await using var keepAlive = connection;
+        var service = new InventoryService(() => new UnitFlow360DbContext(options));
+        service.PostMovement("Opening", new DateTime(2026, 12, 10), new[] { (itemId, 6m) });
+        Assert.Throws<InvalidOperationException>(() => service.PostStocktake(
+            new[] { (itemId, 4m) }, new DateTime(2026, 12, 9)));
+        Assert.Equal(6m, service.GetOnHand(itemId));
+        Assert.Single(service.GetLedger());
+    }
+
+    [Fact]
     public async Task Stocktake_preview_rows_show_current_system_quantity()
     {
         var (connection, options, itemId) = await CreateDatabase();
