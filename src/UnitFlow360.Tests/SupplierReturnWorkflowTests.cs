@@ -103,7 +103,7 @@ public sealed class SupplierReturnWorkflowTests
         using var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
         var options = new DbContextOptionsBuilder<UnitFlow360DbContext>().UseSqlite(connection).Options;
-        int supplierId, otherSupplierId, receiptLineId;
+        int supplierId, otherSupplierId, receiptLineId, itemId;
         using (var db = new UnitFlow360DbContext(options))
         {
             db.Database.Migrate();
@@ -133,14 +133,19 @@ public sealed class SupplierReturnWorkflowTests
                 ItemNameSnapshot = item.Name, UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = 5m });
             db.StockMovements.Add(movement);
             db.SaveChanges();
-            supplierId = supplier.Id; otherSupplierId = other.Id; receiptLineId = receipt.Lines.Single().Id;
+            supplierId = supplier.Id; otherSupplierId = other.Id; receiptLineId = receipt.Lines.Single().Id; itemId = item.Id;
         }
         var service = new SupplierReturnService(() => new UnitFlow360DbContext(options));
         Assert.Throws<InvalidOperationException>(() => service.CreateAndPostReturn(otherSupplierId, DateTime.Today,
             new[] { new SupplierReturnLineInput(receiptLineId, 1m, "Wrong supplier") }));
-        service.CreateAndPostReturn(supplierId, DateTime.Today,
+        var returnNumber = service.CreateAndPostReturn(supplierId, DateTime.Today,
             new[] { new SupplierReturnLineInput(receiptLineId, 4m, "Initial return") });
         Assert.Throws<InvalidOperationException>(() => service.CreateAndPostReturn(supplierId, DateTime.Today,
             new[] { new SupplierReturnLineInput(receiptLineId, 2m, "Exceeds remaining accepted quantity") }));
+
+        var wrongSupplierPo = new ProcurementService(() => new UnitFlow360DbContext(options))
+            .CreateDraftPurchaseOrder(otherSupplierId, DateTime.Today, null,
+                new[] { new PurchaseOrderLineInput(itemId, 1m, 10m) });
+        Assert.Throws<InvalidOperationException>(() => service.LinkReplacementPurchaseOrder(returnNumber, wrongSupplierPo));
     }
 }
