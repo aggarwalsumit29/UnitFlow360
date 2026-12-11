@@ -1,0 +1,103 @@
+<Window x:Class="UnitFlow360.App.SupplierReturnsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UnitFlow360 - Supplier Returns &amp; Replacements" Height="850" Width="1420"
+        MinHeight="700" MinWidth="1120" WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Supplier Returns &amp; Replacements" FontSize="24" FontWeight="SemiBold" Foreground="#17324D"/>
+                <TextBlock Text="Return accepted goods against their original receipt and track replacement purchase orders." Foreground="#667788" Margin="0,4,0,0"/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Content="Refresh" Click="Refresh_Click" Padding="16,8" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+            <WrapPanel VerticalAlignment="Center">
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Supplier" Foreground="#536475" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="SupplierBox" Width="250" Height="32" DisplayMemberPath="Display" SelectionChanged="SupplierBox_SelectionChanged"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Return Date" Foreground="#536475" Margin="0,0,0,4"/>
+                    <DatePicker x:Name="ReturnDatePicker" Width="135" Height="32"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Supplier Reference / Debit Note" Foreground="#536475" Margin="0,0,0,4"/>
+                    <TextBox x:Name="SupplierReferenceBox" Width="220" Height="32" Padding="6"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Notes" Foreground="#536475" Margin="0,0,0,4"/>
+                    <TextBox x:Name="NotesBox" Width="300" Height="32" Padding="6"/>
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <TextBlock Text="Returnable Goods Receipt Lines" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="Post Supplier Return" Click="PostReturn_Click" Padding="18,8" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+            </DockPanel>
+            <DataGrid x:Name="ReturnLinesGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
+                      SelectionMode="Extended" Background="White" BorderBrush="#DCE4EC" RowHeight="34">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="GRN Number" Binding="{Binding ReceiptNumber}" IsReadOnly="True" Width="135"/>
+                    <DataGridTextColumn Header="Purchase Order" Binding="{Binding PurchaseOrderNumber}" IsReadOnly="True" Width="135"/>
+                    <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" IsReadOnly="True" Width="115"/>
+                    <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" IsReadOnly="True" Width="*"/>
+                    <DataGridTextColumn Header="UOM" Binding="{Binding Unit}" IsReadOnly="True" Width="65"/>
+                    <DataGridTextColumn Header="Accepted" Binding="{Binding AcceptedQuantity, StringFormat=N3}" IsReadOnly="True" Width="90"/>
+                    <DataGridTextColumn Header="Returned" Binding="{Binding PreviouslyReturned, StringFormat=N3}" IsReadOnly="True" Width="90"/>
+                    <DataGridTextColumn Header="Returnable" Binding="{Binding PendingReturn, StringFormat=N3}" IsReadOnly="True" Width="90"/>
+                    <DataGridTextColumn Header="Return Now" Binding="{Binding ReturnQuantity, UpdateSourceTrigger=LostFocus}" Width="95"/>
+                    <DataGridTextColumn Header="Reason (required)" Binding="{Binding Reason, UpdateSourceTrigger=LostFocus}" Width="190"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <DockPanel Grid.Row="3" Margin="0,14,0,8">
+            <TextBlock Text="Supplier Return Register" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" VerticalAlignment="Center"/>
+            <TextBox x:Name="RegisterSearchBox" DockPanel.Dock="Right" Width="280" Height="32" Padding="7"
+                     VerticalContentAlignment="Center" ToolTip="Search return number, supplier, reference or replacement PO"
+                     TextChanged="RegisterSearch_TextChanged"/>
+        </DockPanel>
+
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.65*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <DataGrid x:Name="RegisterGrid" Grid.Column="0" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                      SelectionMode="Single" SelectionChanged="RegisterGrid_SelectionChanged"
+                      Background="White" BorderBrush="#DCE4EC" RowHeight="34" Margin="0,0,10,0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Return No." Binding="{Binding ReturnNumber}" Width="145"/>
+                    <DataGridTextColumn Header="Date" Binding="{Binding ReturnDate, StringFormat=dd-MMM-yyyy}" Width="105"/>
+                    <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*"/>
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="75"/>
+                    <DataGridTextColumn Header="Replacement" Binding="{Binding ReplacementStatus}" Width="120"/>
+                    <DataGridTextColumn Header="Replacement PO" Binding="{Binding ReplacementPurchaseOrderNumber}" Width="145"/>
+                    <DataGridTextColumn Header="Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="80"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Column="1" Background="White" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="8" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="Link Replacement Purchase Order" FontSize="16" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,6"/>
+                    <TextBlock Text="Select a return in the register, then choose a purchase order for the same supplier." TextWrapping="Wrap" Foreground="#667788" Margin="0,0,0,12"/>
+                    <TextBlock Text="Selected Return" Foreground="#536475"/>
+                    <TextBlock x:Name="SelectedReturnText" Text="No return selected" FontWeight="SemiBold" Foreground="#17324D" Margin="0,3,0,12" TextWrapping="Wrap"/>
+                    <TextBlock Text="Replacement Purchase Order" Foreground="#536475" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="ReplacementPoBox" Height="34" DisplayMemberPath="Display" Margin="0,0,0,12"/>
+                    <Button Content="Link Replacement PO" Click="LinkReplacement_Click" Padding="14,9"
+                            Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                    <TextBlock Text="Replacement status updates automatically when accepted goods are received against the linked PO." TextWrapping="Wrap" Foreground="#667788" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
