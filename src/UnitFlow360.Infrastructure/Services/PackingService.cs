@@ -134,6 +134,8 @@ public sealed class PackingService
             ?? throw new InvalidOperationException("Sales order not found.");
         if (order.Status is not ("Confirmed" or "PartiallyDispatched"))
             throw new InvalidOperationException("Only confirmed or partially dispatched orders can be packed.");
+        if (packingDate.Date < order.OrderDate.Date)
+            throw new InvalidOperationException("Packing date cannot be earlier than the customer order date.");
         var source = order.Lines.ToDictionary(x => x.Id);
         var ids = requests.Select(x => x.SalesOrderLineId).ToList();
         if (ids.Any(id => !source.ContainsKey(id)))
