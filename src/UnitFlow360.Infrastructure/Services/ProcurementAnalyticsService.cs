@@ -143,7 +143,7 @@ public sealed class ProcurementAnalyticsService
         using var db = _contextFactory();
         var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.OrderDate.Year == year
-                && (x.Status is "Ordered" or "PartiallyReceived" or "Received")).ToList();
+                && (x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received")).ToList();
         var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
             .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted"
                 && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
