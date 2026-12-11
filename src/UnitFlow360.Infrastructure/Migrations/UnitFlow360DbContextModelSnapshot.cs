@@ -463,7 +463,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
                 .HasForeignKey("SalesOrderLineId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
-            b.Navigation("PackingDocument");
+            b.Navigation("PackingDocument"); b.Navigation("SalesOrderLine");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovementLine", b =>
         {
