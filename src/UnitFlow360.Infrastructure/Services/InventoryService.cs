@@ -8,6 +8,7 @@ public sealed record InventoryBalanceRow(int ItemId, string ItemCode, string Ite
     string CategoryName, string UnitOfMeasure, decimal OnHand, decimal Reserved,
     decimal Available, decimal ReorderLevel, decimal TargetStockLevel, string Status);
 public sealed record InventoryItemOption(int Id, string DisplayName);
+public sealed record StocktakeItemRow(int ItemId, string ItemCode, string ItemName, string UnitOfMeasure, decimal SystemQuantity);
 public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate,
     string MovementType, string Reference, int LineCount, string Notes);
 public sealed record ItemStockLedgerRow(DateTime MovementDate, string DocumentNumber,
@@ -37,7 +38,7 @@ public sealed class InventoryService
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
-                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         var orderLines = db.SalesOrderLines.AsNoTracking()
             .Where(x => ids.Contains(x.ItemId) && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
             .Select(x => new { x.Id, x.ItemId, x.Quantity }).ToList();
@@ -107,8 +108,10 @@ public sealed class InventoryService
         var rows = new List<ItemStockLedgerRow>(entries.Count);
         foreach (var entry in entries)
         {
-            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" ? entry.Quantity : 0m;
-            var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity : 0m;
+            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" ? entry.Quantity
+                : entry.MovementType == "StocktakeDelta" && entry.Quantity > 0 ? entry.Quantity : 0m;
+            var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity
+                : entry.MovementType == "StocktakeDelta" && entry.Quantity < 0 ? -entry.Quantity : 0m;
             balance += stockIn - stockOut;
             rows.Add(new ItemStockLedgerRow(entry.MovementDate, entry.DocumentNumber,
                 entry.MovementType, entry.Reference, stockIn, stockOut, balance, entry.Notes));
@@ -143,7 +146,7 @@ public sealed class InventoryService
                 .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
                 g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
-                    ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+                    ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
             foreach (var entry in requested)
             {
                 var available = balances.GetValueOrDefault(entry.ItemId);
@@ -176,13 +179,100 @@ public sealed class InventoryService
         return movement.DocumentNumber;
     }
 
+    public IReadOnlyList<StocktakeItemRow> GetStocktakeItems(string? search = null)
+    {
+        using var db = CreateContext();
+        var items = db.Items.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code)
+            .Select(x => new { x.Id, x.Code, x.Name, x.UnitOfMeasure }).ToList();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            items = items.Where(x => x.Code.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        var ids = items.Select(x => x.Id).ToList();
+        var movements = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var balances = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
+                : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
+        return items.Select(x => new StocktakeItemRow(x.Id, x.Code, x.Name, x.UnitOfMeasure,
+            balances.GetValueOrDefault(x.Id))).ToList();
+    }
+
+    public string PostStocktake(IEnumerable<(int ItemId, decimal CountedQuantity)> entries,
+        DateTime countDate, string? reference = null, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var requested = entries.ToList();
+        if (requested.Count == 0) throw new InvalidOperationException("Enter a physical count for at least one item.");
+        if (requested.Any(x => x.CountedQuantity < 0))
+            throw new InvalidOperationException("Physical counted quantity cannot be negative.");
+        if (requested.Any(x => decimal.Round(x.CountedQuantity, 3) != x.CountedQuantity))
+            throw new InvalidOperationException("Quantity can have a maximum of 3 decimal places.");
+        if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("An item can appear only once in a stocktake.");
+
+        using var db = CreateContext();
+        using var transaction = db.Database.BeginTransaction();
+        var ids = requested.Select(x => x.ItemId).ToList();
+        var items = db.Items.Where(x => ids.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != ids.Count)
+            throw new InvalidOperationException("A stocktake line refers to an inactive or missing item.");
+
+        var oldLines = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
+                : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
+        var differences = requested.Select(x => new
+        {
+            x.ItemId,
+            Delta = x.CountedQuantity - balances.GetValueOrDefault(x.ItemId),
+            SystemQuantity = balances.GetValueOrDefault(x.ItemId),
+            x.CountedQuantity
+        }).Where(x => x.Delta != 0m).ToList();
+        if (differences.Count == 0)
+            throw new InvalidOperationException("No stock differences were found. Nothing needs to be posted.");
+
+        var prefix = $"SC-{countDate:yyyy}-";
+        var last = db.StockMovements.Where(x => x.DocumentNumber.StartsWith(prefix))
+            .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
+        var sequence = 1;
+        if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) sequence = parsed + 1;
+        var documentNumber = prefix + sequence.ToString("D6");
+        var movement = new StockMovement
+        {
+            DocumentNumber = documentNumber,
+            MovementType = "StocktakeDelta",
+            MovementDate = countDate.Date,
+            Reference = Clean(reference) ?? "Physical stocktake",
+            Notes = Clean(notes) ?? $"Physical count adjustment; {differences.Count} item(s) adjusted."
+        };
+        foreach (var difference in differences)
+        {
+            var item = items[difference.ItemId];
+            movement.Lines.Add(new StockMovementLine
+            {
+                ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = difference.Delta
+            });
+        }
+        db.StockMovements.Add(movement);
+        db.SaveChanges();
+        transaction.Commit();
+        return documentNumber;
+    }
+
     public decimal GetOnHand(int itemId)
     {
         using var db = CreateContext();
         var lines = db.StockMovementLines.Where(x => x.ItemId == itemId)
             .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         return lines.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
-            ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+            ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
     }
 
     public IReadOnlyList<StockMovement> GetLedger(int? itemId = null)
