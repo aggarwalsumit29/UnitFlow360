@@ -75,6 +75,9 @@ public partial class PackingWindow : Window
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => LoadOrders();
+    private void Register_Click(object sender, RoutedEventArgs e)
+        => new PackingRegisterWindow { Owner = this }.ShowDialog();
+
 
     private void LinesGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
         => Dispatcher.BeginInvoke(new Action(UpdateSummary));
