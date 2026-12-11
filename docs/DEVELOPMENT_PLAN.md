@@ -63,6 +63,7 @@
 - [x] Calendar-year monthly purchase and receipt summary with all 12 months represented.
 - [x] CSV exports for supplier, item, overdue and monthly procurement reports.
 - [x] Supplier return register and pending replacement reports with CSV exports.
+- [x] Procurement reports count only posted goods receipts and exclude draft/cancelled purchase orders from purchasing summaries.
 
 **Acceptance:** partial receipts update outstanding purchase quantities correctly.
 
@@ -136,14 +137,17 @@ Implemented on `development/supplier-returns-batch-3`:
 - Accepted-quantity limits, supplier matching, duplicate-line and over-return validation.
 - Atomic supplier-return posting with a stock issue movement.
 - Negative on-hand stock protection before posting a return.
-- Replacement purchase-order linkage restricted to the original supplier.
+- Replacement purchase-order linkage restricted to the original supplier and confirmed purchase orders.
+- Replacement purchase orders validated to cover the returned item quantities, including quantities already allocated to other linked returns.
+- Replacement status initialized from posted receipt progress and updated for ordered, partially received and fully received states.
 - Supplier return register and returnable quantity queries.
 - WPF supplier-return entry, eligible receipt-line and register screens.
 - Replacement receipt status reconciliation for ordered, partially received and fully received quantities.
-- EF Core migration, model snapshot and automated workflow tests, including cross-supplier replacement rejection.
-- Windows CI build, 74 passing tests and packaged Windows x64 artifact verified on the last pre-hardening commit.
+- EF Core migration and model snapshot aligned; temporary diagnostic generated an empty migration.
+- Automated workflow tests cover stock reduction, return limits, supplier matching, replacement PO coverage and posted-only procurement analytics.
+- Windows CI restore, build, test, publish and packaging passed; 75/75 tests passed and Windows x64 package generated.
 
 Final hardening still required:
 - Re-run Windows CI after patched cryptography dependency pins and confirm vulnerability warnings are cleared.
-- Review the remaining single-file publish warning and verify whether the excluded Roslyn BuildHost files are design-time-only.
-- Complete final hardening and Windows user-acceptance testing.
+- Investigate SDK 11 single-file warning for Roslyn BuildHost `.deps.json` and `.runtimeconfig.json` files; the packaged app includes the executable and BuildHost configuration files, but runtime validation is still required.
+- Complete Windows user-acceptance testing, including backup/restore and real workflow checks.
