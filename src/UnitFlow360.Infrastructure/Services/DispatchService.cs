@@ -26,6 +26,12 @@ public sealed class ConsolidatedDispatchLine
 
 public sealed class DispatchService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+    public DispatchService() : this(DatabaseBootstrapper.CreateDbContext) { }
+    public DispatchService(Func<UnitFlow360DbContext> contextFactory)
+        => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+    private UnitFlow360DbContext CreateContext() => _contextFactory();
+
     // A consolidated dispatch may consume reservations belonging to the selected customer's
     // included orders, but it must leave stock reserved for every other open order untouched.
     public static bool CanDispatchAgainstOtherReservations(
@@ -46,7 +52,7 @@ public sealed class DispatchService
     }
     public IReadOnlyList<DispatchableOrderRow> GetDispatchableOrders(string? search = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched");
         if (!string.IsNullOrWhiteSpace(search))
@@ -69,7 +75,7 @@ public sealed class DispatchService
     public IReadOnlyList<DispatchableLineRow> GetOrderLines(string orderNumber)
     {
         if (string.IsNullOrWhiteSpace(orderNumber)) return Array.Empty<DispatchableLineRow>();
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var order = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Sales order not found.");
@@ -91,7 +97,7 @@ public sealed class DispatchService
         if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Select a sales order.");
         var lines = ValidateDispatchRequests(requestedLines);
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         using var tx = db.Database.BeginTransaction();
         var order = db.SalesOrders.Include(x => x.Lines).SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Sales order not found.");
@@ -221,7 +227,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<DispatchPartyOption> GetDispatchableParties()
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         return db.SalesOrders.AsNoTracking()
             .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
             .Select(x => new { x.PartyId, x.PartyCodeSnapshot, x.PartyNameSnapshot })
@@ -233,7 +239,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<ConsolidatedDispatchLine> GetPendingLinesForParty(int partyId, string? orderSearch = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.PartyId == partyId && (x.Status == "Confirmed" || x.Status == "PartiallyDispatched"));
         if (!string.IsNullOrWhiteSpace(orderSearch))
@@ -279,7 +285,7 @@ public sealed class DispatchService
     {
         var requests = ValidateDispatchRequests(requestedLines);
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         using var tx = db.Database.BeginTransaction();
         var party = db.Parties.SingleOrDefault(x => x.Id == partyId)
             ?? throw new InvalidOperationException("Customer not found.");
@@ -413,7 +419,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var q = db.DispatchDocuments.AsNoTracking().Include(x => x.Lines).AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
