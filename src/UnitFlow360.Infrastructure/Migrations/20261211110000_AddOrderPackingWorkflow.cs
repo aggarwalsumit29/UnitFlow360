@@ -67,18 +67,10 @@ public partial class AddOrderPackingWorkflow : Migration
             type: "INTEGER",
             nullable: true);
         migrationBuilder.CreateIndex("IX_DispatchLines_PackingLineId", "DispatchLines", "PackingLineId");
-        migrationBuilder.AddForeignKey(
-            name: "FK_DispatchLines_PackingLines_PackingLineId",
-            table: "DispatchLines",
-            column: "PackingLineId",
-            principalTable: "PackingLines",
-            principalColumn: "Id",
-            onDelete: ReferentialAction.Restrict);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropForeignKey("FK_DispatchLines_PackingLines_PackingLineId", "DispatchLines");
         migrationBuilder.DropIndex("IX_DispatchLines_PackingLineId", "DispatchLines");
         migrationBuilder.DropColumn("PackingLineId", "DispatchLines");
         migrationBuilder.DropTable("PackingLines");
