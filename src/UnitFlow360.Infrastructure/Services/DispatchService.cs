@@ -6,7 +6,7 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record DispatchableOrderRow(string OrderNumber, DateTime OrderDate, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity);
 public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, string ItemCode, string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal Pending, decimal UnitPrice);
-public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
+public sealed record DispatchChallanLine(string ItemCode, string ItemName, string Unit, decimal Quantity);\npublic sealed record DispatchChallanData(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, string Notes, string OrderNumbers, IReadOnlyList<DispatchChallanLine> Lines)\n{ public decimal TotalQuantity => Lines.Sum(x => x.Quantity); }\npublic sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
 public sealed record DispatchPartyOption(int Id, string Code, string Name, string? TransporterName);
 public sealed class ConsolidatedDispatchLine
@@ -423,6 +423,33 @@ public sealed class DispatchService
         db.SaveChanges();
         tx.Commit();
         return number;
+    }
+
+    public DispatchChallanData GetChallan(string dispatchNumber)
+    {
+        if (string.IsNullOrWhiteSpace(dispatchNumber))
+            throw new InvalidOperationException("Select a dispatch document.");
+
+        using var db = CreateContext();
+        var document = db.DispatchDocuments.AsNoTracking()
+            .Include(x => x.Lines)
+            .SingleOrDefault(x => x.DispatchNumber == dispatchNumber.Trim())
+            ?? throw new InvalidOperationException("Dispatch document not found.");
+
+        var orderLineIds = document.Lines.Select(x => x.SalesOrderLineId).Distinct().ToList();
+        var orderNumbers = db.SalesOrderLines.AsNoTracking()
+            .Where(x => orderLineIds.Contains(x.Id))
+            .Select(x => x.SalesOrder!.OrderNumber)
+            .Distinct().OrderBy(x => x).ToList();
+
+        return new DispatchChallanData(
+            document.DispatchNumber, document.DispatchDate, document.PartyCodeSnapshot,
+            document.PartyNameSnapshot, document.TransporterName ?? string.Empty,
+            document.VehicleNumber ?? string.Empty, document.LrNumber ?? string.Empty,
+            document.Notes ?? string.Empty, string.Join(", ", orderNumbers),
+            document.Lines.OrderBy(x => x.ItemCodeSnapshot).ThenBy(x => x.ItemNameSnapshot)
+                .Select(x => new DispatchChallanLine(x.ItemCodeSnapshot, x.ItemNameSnapshot,
+                    x.UnitOfMeasureSnapshot, x.Quantity)).ToList());
     }
 
     public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null)
