@@ -396,6 +396,28 @@ public partial class MainWindow : Window
         }
     }
 
+    private void TrackDispatchDelivery_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to update its delivery status.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var window = new DispatchDeliveryWindow(_dispatchService, selected.DispatchNumber) { Owner = this };
+            window.ShowDialog();
+            LoadDispatches();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open delivery tracking",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void PrintDispatchChallan_Click(object sender, RoutedEventArgs e)
     {
         if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
