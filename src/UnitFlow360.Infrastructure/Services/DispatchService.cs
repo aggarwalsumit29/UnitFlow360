@@ -463,7 +463,6 @@ public sealed class DispatchService
         return (current, next) switch
         {
             ("Posted", "In Transit") => true,
-            ("Posted", "Delivered") => true,
             ("In Transit", "Delivered") => true,
             ("In Transit", "Delivery Failed") => true,
             ("Delivery Failed", "In Transit") => true,
