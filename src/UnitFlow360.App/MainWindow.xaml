@@ -367,6 +367,7 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="＋ New Dispatch" Click="NewDispatch_Click" Padding="16,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
                             <Button Content="Refresh" Click="RefreshDispatches_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Print Challan" Click="PrintDispatchChallan_Click" Padding="14,8" Margin="0,0,8,0"/>
                             <Button Content="Export CSV" Click="ExportDispatches_Click" Padding="14,8"/>
                         </StackPanel>
                     </DockPanel>
