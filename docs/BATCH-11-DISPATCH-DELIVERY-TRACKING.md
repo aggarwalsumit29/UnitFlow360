@@ -2,6 +2,7 @@
 
 ## Implemented
 - Add a dispatch status history table with timestamps, status, receiver name and update notes.
+- Automatically record the initial Posted event when a dispatch is created, for both single-order and consolidated dispatches.
 - Add a controlled delivery lifecycle: Posted -> In Transit -> Delivered or Delivery Failed.
 - Allow failed deliveries to be moved back to In Transit for another attempt, or marked Delivered.
 - Delivered dispatches are terminal and cannot be reopened through the standard workflow.
