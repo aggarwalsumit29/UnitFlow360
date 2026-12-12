@@ -27,6 +27,27 @@ public partial class PackingRegisterWindow : Window
     private void Search_TextChanged(object sender, TextChangedEventArgs e) => LoadRows();
     private void Refresh_Click(object sender, RoutedEventArgs e) => LoadRows();
 
+    private void PrintPacking_Click(object sender, RoutedEventArgs e)
+    {
+        if (RegisterGrid.SelectedItem is not PackingRegisterRow selected)
+        {
+            MessageBox.Show("Select a packing document to preview its packing list.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var data = _service.GetPackingSlip(selected.PackingNumber);
+            new PackingSlipWindow(data) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open packing list",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         var rows = _service.GetRegister(SearchBox.Text);
