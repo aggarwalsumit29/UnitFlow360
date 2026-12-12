@@ -174,6 +174,13 @@ public sealed class DispatchService
             if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
+        db.DispatchStatusUpdates.Add(new DispatchStatusUpdate
+        {
+            DispatchDocument = dispatch,
+            Status = "Posted",
+            UpdatedAtUtc = DateTime.UtcNow,
+            Notes = "Dispatch posted."
+        });
         db.SaveChanges();
 
         var movement = new StockMovement
@@ -401,6 +408,13 @@ public sealed class DispatchService
             if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
+        db.DispatchStatusUpdates.Add(new DispatchStatusUpdate
+        {
+            DispatchDocument = dispatch,
+            Status = "Posted",
+            UpdatedAtUtc = DateTime.UtcNow,
+            Notes = "Dispatch posted."
+        });
         db.StockMovements.Add(new StockMovement
         {
             DocumentNumber = number, MovementType = "Issue", MovementDate = dispatchDate.Date,
