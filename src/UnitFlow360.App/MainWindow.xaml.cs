@@ -396,6 +396,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PrintDispatchChallan_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to preview its challan.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var data = _dispatchService.GetChallan(selected.DispatchNumber);
+            new DispatchChallanWindow(data) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open dispatch challan",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void ExportDispatches_Click(object sender, RoutedEventArgs e)
     {
         var rows = _dispatchService.GetRegister();
