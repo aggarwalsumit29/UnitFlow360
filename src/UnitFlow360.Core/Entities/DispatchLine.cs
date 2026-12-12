@@ -6,6 +6,8 @@ public sealed class DispatchLine
     public int DispatchDocumentId { get; set; }
     public DispatchDocument? DispatchDocument { get; set; }
     public int SalesOrderLineId { get; set; }
+    public int? PackingLineId { get; set; }
+    public PackingLine? PackingLine { get; set; }
     public SalesOrderLine? SalesOrderLine { get; set; }
     public int ItemId { get; set; }
     public string ItemCodeSnapshot { get; set; } = string.Empty;

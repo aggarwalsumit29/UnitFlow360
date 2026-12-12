@@ -7,7 +7,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="Create Customer Dispatch" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
-            <TextBlock Text="Combine pending quantities from multiple open orders for the same customer in one dispatch document." Foreground="#667788" Margin="0,4,0,0"/>
+            <TextBlock Text="Dispatch packed quantities from one or more open orders for the same customer. Only packed and undispatched quantities are eligible." Foreground="#667788" Margin="0,4,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="14" Margin="0,0,0,12">
             <Grid>
@@ -56,6 +56,7 @@
                     <DataGridTextColumn Header="Ordered" Binding="{Binding Ordered, StringFormat=N3}" IsReadOnly="True" Width="90"/>
                     <DataGridTextColumn Header="Dispatched" Binding="{Binding PreviouslyDispatched, StringFormat=N3}" IsReadOnly="True" Width="95"/>
                     <DataGridTextColumn Header="Pending" Binding="{Binding Pending, StringFormat=N3}" IsReadOnly="True" Width="90"/>
+                    <DataGridTextColumn Header="Packed Available" Binding="{Binding PackedAvailable, StringFormat=N3}" IsReadOnly="True" Width="115"/>
                     <DataGridTextColumn Header="Dispatch Now" Binding="{Binding DispatchNow, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" Width="105"/>
                 </DataGrid.Columns>
             </DataGrid>

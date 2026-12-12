@@ -34,6 +34,17 @@ public partial class MainWindow : Window
         LoadDispatches();
     }
 
+    private void OpenPacking_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PackingWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadSalesOrders();
+            LoadDispatches();
+            LoadInventory();
+            LoadDashboard();
+        }
+    }
+
     private void OpenProcurement_Click(object sender, RoutedEventArgs e)
     {
         if (new ProcurementWindow { Owner = this }.ShowDialog() == true)
@@ -82,6 +93,17 @@ public partial class MainWindow : Window
     {
         var editor = new StockMovementEditorWindow { Owner = this };
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
+    }
+
+    private void OpenStocktake_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new StocktakeWindow { Owner = this };
+        if (window.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+            LoadDashboard();
+        }
     }
 
     private void ExportInventory_Click(object sender, RoutedEventArgs e)
@@ -371,6 +393,49 @@ public partial class MainWindow : Window
             LoadInventory();
             LoadSalesOrders();
             LoadItemLedger();
+        }
+    }
+
+    private void TrackDispatchDelivery_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to update its delivery status.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var window = new DispatchDeliveryWindow(_dispatchService, selected.DispatchNumber) { Owner = this };
+            window.ShowDialog();
+            LoadDispatches();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open delivery tracking",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void PrintDispatchChallan_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to preview its challan.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var data = _dispatchService.GetChallan(selected.DispatchNumber);
+            new DispatchChallanWindow(data) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open dispatch challan",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
