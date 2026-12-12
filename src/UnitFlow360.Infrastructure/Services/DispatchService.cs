@@ -20,11 +20,18 @@ public sealed class ConsolidatedDispatchLine
     public decimal Ordered { get; init; }
     public decimal PreviouslyDispatched { get; init; }
     public decimal Pending { get; init; }
+    public decimal PackedAvailable { get; init; }
     public decimal DispatchNow { get; set; }
 }
 
 public sealed class DispatchService
 {
+    private readonly Func<UnitFlow360DbContext> _contextFactory;
+    public DispatchService() : this(DatabaseBootstrapper.CreateDbContext) { }
+    public DispatchService(Func<UnitFlow360DbContext> contextFactory)
+        => _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+    private UnitFlow360DbContext CreateContext() => _contextFactory();
+
     // A consolidated dispatch may consume reservations belonging to the selected customer's
     // included orders, but it must leave stock reserved for every other open order untouched.
     public static bool CanDispatchAgainstOtherReservations(
@@ -45,7 +52,7 @@ public sealed class DispatchService
     }
     public IReadOnlyList<DispatchableOrderRow> GetDispatchableOrders(string? search = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched");
         if (!string.IsNullOrWhiteSpace(search))
@@ -68,7 +75,7 @@ public sealed class DispatchService
     public IReadOnlyList<DispatchableLineRow> GetOrderLines(string orderNumber)
     {
         if (string.IsNullOrWhiteSpace(orderNumber)) return Array.Empty<DispatchableLineRow>();
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var order = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Sales order not found.");
@@ -90,12 +97,14 @@ public sealed class DispatchService
         if (string.IsNullOrWhiteSpace(orderNumber)) throw new InvalidOperationException("Select a sales order.");
         var lines = ValidateDispatchRequests(requestedLines);
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         using var tx = db.Database.BeginTransaction();
         var order = db.SalesOrders.Include(x => x.Lines).SingleOrDefault(x => x.OrderNumber == orderNumber.Trim())
             ?? throw new InvalidOperationException("Sales order not found.");
         if (order.Status is not ("Confirmed" or "PartiallyDispatched"))
             throw new InvalidOperationException("Only confirmed orders can be dispatched.");
+        if (dispatchDate.Date < order.OrderDate.Date)
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the customer order date.");
         var orderLines = order.Lines.ToDictionary(x => x.Id);
         var requestedIds = lines.Select(x => x.SalesOrderLineId).ToList();
         if (requestedIds.Any(id => !orderLines.ContainsKey(id)))
@@ -108,6 +117,23 @@ public sealed class DispatchService
             var pending = orderLines[line.SalesOrderLineId].Quantity - shipped.GetValueOrDefault(line.SalesOrderLineId);
             if (line.Quantity > pending)
                 throw new InvalidOperationException($"Dispatch quantity exceeds pending quantity for {orderLines[line.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}.");
+        }
+
+        var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
+            .Where(x => requestedIds.Contains(x.SalesOrderLineId))
+            .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        if (packLinesForDispatch.Any(x => x.PackingDocument!.PackingDate.Date > dispatchDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the packing date.");
+        var packIds = packLinesForDispatch.Select(x => x.Id).ToList();
+        var dispatchedByPack = db.DispatchLines.Where(x => x.PackingLineId.HasValue && packIds.Contains(x.PackingLineId.Value))
+            .GroupBy(x => x.PackingLineId!.Value).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        foreach (var request in lines)
+        {
+            var packedAvailable = packLinesForDispatch.Where(x => x.SalesOrderLineId == request.SalesOrderLineId)
+                .Sum(x => Math.Max(0m, x.Quantity - dispatchedByPack.GetValueOrDefault(x.Id)));
+            if (request.Quantity > packedAvailable)
+                throw new InvalidOperationException($"Dispatch quantity exceeds packed and undispatched quantity for {orderLines[request.SalesOrderLineId].ItemCodeSnapshot}. Packed available: {packedAvailable:0.###}.");
         }
 
         var prefix = $"DSP-{dispatchDate:yyyy}-";
@@ -126,12 +152,22 @@ public sealed class DispatchService
         foreach (var request in lines)
         {
             var source = orderLines[request.SalesOrderLineId];
-            dispatch.Lines.Add(new DispatchLine
+            var remaining = request.Quantity;
+            foreach (var packLine in packLinesForDispatch.Where(x => x.SalesOrderLineId == source.Id))
             {
-                SalesOrderLineId = source.Id, ItemId = source.ItemId,
-                ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
-                UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = request.Quantity
-            });
+                var available = Math.Max(0m, packLine.Quantity - dispatchedByPack.GetValueOrDefault(packLine.Id));
+                var take = Math.Min(remaining, available);
+                if (take <= 0) continue;
+                dispatch.Lines.Add(new DispatchLine
+                {
+                    SalesOrderLineId = source.Id, PackingLineId = packLine.Id, ItemId = source.ItemId,
+                    ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
+                    UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = take
+                });
+                remaining -= take;
+                if (remaining == 0) break;
+            }
+            if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
         db.SaveChanges();
@@ -155,7 +191,8 @@ public sealed class DispatchService
         {
             var onHand = onHandLines.Where(x => x.ItemId == itemId).Sum(x =>
                 x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity :
-                x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+                x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity :
+                x.Type == "StocktakeDelta" ? x.Quantity : 0m);
             if (qty > onHand) throw new InvalidOperationException("Dispatch quantity exceeds physical stock on hand.");
 
             // Preserve quantities committed to every other confirmed/partially dispatched order.
@@ -194,7 +231,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<DispatchPartyOption> GetDispatchableParties()
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         return db.SalesOrders.AsNoTracking()
             .Where(x => x.Status == "Confirmed" || x.Status == "PartiallyDispatched")
             .Select(x => new { x.PartyId, x.PartyCodeSnapshot, x.PartyNameSnapshot })
@@ -206,7 +243,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<ConsolidatedDispatchLine> GetPendingLinesForParty(int partyId, string? orderSearch = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var query = db.SalesOrders.AsNoTracking().Include(x => x.Lines)
             .Where(x => x.PartyId == partyId && (x.Status == "Confirmed" || x.Status == "PartiallyDispatched"));
         if (!string.IsNullOrWhiteSpace(orderSearch))
@@ -220,15 +257,28 @@ public sealed class DispatchService
             .GroupBy(x => x.SalesOrderLineId)
             .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
             .ToDictionary(x => x.Id, x => x.Quantity);
+        var packLines = db.PackingLines.AsNoTracking().Where(x => ids.Contains(x.SalesOrderLineId))
+            .Select(x => new { x.Id, x.SalesOrderLineId, x.Quantity }).ToList();
+        var packed = packLines.GroupBy(x => x.SalesOrderLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var packIds = packLines.Select(x => x.Id).ToList();
+        var dispatchedPack = db.DispatchLines.AsNoTracking()
+            .Where(x => x.PackingLineId.HasValue && packIds.Contains(x.PackingLineId.Value))
+            .Select(x => new { PackingLineId = x.PackingLineId!.Value, x.Quantity }).ToList();
+        var dispatchedFromPacks = packLines.GroupJoin(dispatchedPack, p => p.Id, d => d.PackingLineId,
+                (p, ds) => new { p.SalesOrderLineId, Quantity = ds.Sum(x => x.Quantity) })
+            .GroupBy(x => x.SalesOrderLineId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         return orders.SelectMany(order => order.Lines.Select(line =>
         {
             var done = shipped.GetValueOrDefault(line.Id);
+            var packedAvailable = Math.Max(0m, packed.GetValueOrDefault(line.Id)
+                - dispatchedFromPacks.GetValueOrDefault(line.Id));
             return new ConsolidatedDispatchLine
             {
                 SalesOrderLineId = line.Id, OrderNumber = order.OrderNumber, OrderDate = order.OrderDate,
                 ItemCode = line.ItemCodeSnapshot, ItemName = line.ItemNameSnapshot,
                 Unit = line.UnitOfMeasureSnapshot, Ordered = line.Quantity,
-                PreviouslyDispatched = done, Pending = line.Quantity - done
+                PreviouslyDispatched = done, Pending = line.Quantity - done, PackedAvailable = packedAvailable
             };
         })).Where(x => x.Pending > 0).ToList();
     }
@@ -239,7 +289,7 @@ public sealed class DispatchService
     {
         var requests = ValidateDispatchRequests(requestedLines);
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         using var tx = db.Database.BeginTransaction();
         var party = db.Parties.SingleOrDefault(x => x.Id == partyId)
             ?? throw new InvalidOperationException("Customer not found.");
@@ -250,6 +300,8 @@ public sealed class DispatchService
         if (sourceLines.Count != ids.Count || sourceLines.Any(x => x.SalesOrder!.PartyId != partyId
             || x.SalesOrder.Status is not ("Confirmed" or "PartiallyDispatched")))
             throw new InvalidOperationException("All selected lines must belong to this customer and to open confirmed orders.");
+        if (sourceLines.Any(x => dispatchDate.Date < x.SalesOrder!.OrderDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than a selected customer order date.");
 
         var shipped = db.DispatchLines.Where(x => ids.Contains(x.SalesOrderLineId))
             .GroupBy(x => x.SalesOrderLineId).Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
@@ -262,6 +314,25 @@ public sealed class DispatchService
                 throw new InvalidOperationException($"Dispatch quantity exceeds pending quantity for {sourceById[request.SalesOrderLineId].ItemCodeSnapshot}. Pending: {pending:0.###}.");
         }
 
+        var packLinesForDispatch = db.PackingLines.Include(x => x.PackingDocument)
+            .Where(x => ids.Contains(x.SalesOrderLineId))
+            .OrderBy(x => x.PackingDocument!.PackingDate).ThenBy(x => x.Id).ToList();
+        if (packLinesForDispatch.Any(x => x.PackingDocument!.PackingDate.Date > dispatchDate.Date))
+            throw new InvalidOperationException("Dispatch date cannot be earlier than the packing date.");
+        var packLineIds = packLinesForDispatch.Select(x => x.Id).ToList();
+        var dispatchedByPackLine = db.DispatchLines.Where(x => x.PackingLineId.HasValue
+                && packLineIds.Contains(x.PackingLineId.Value))
+            .GroupBy(x => x.PackingLineId!.Value)
+            .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
+            .ToDictionary(x => x.Id, x => x.Quantity);
+        foreach (var request in requests)
+        {
+            var packedAvailable = packLinesForDispatch.Where(x => x.SalesOrderLineId == request.SalesOrderLineId)
+                .Sum(x => Math.Max(0m, x.Quantity - dispatchedByPackLine.GetValueOrDefault(x.Id)));
+            if (request.Quantity > packedAvailable)
+                throw new InvalidOperationException($"Dispatch quantity exceeds packed and undispatched quantity for {sourceById[request.SalesOrderLineId].ItemCodeSnapshot}. Packed available: {packedAvailable:0.###}.");
+        }
+
         var quantitiesByItem = requests.GroupBy(x => sourceById[x.SalesOrderLineId].ItemId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         var includedOrderIds = sourceLines.Select(x => x.SalesOrderId).Distinct().ToList();
@@ -270,7 +341,8 @@ public sealed class DispatchService
             var movements = db.StockMovementLines.AsNoTracking().Where(x => x.ItemId == itemId)
                 .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var onHand = movements.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
-                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+                : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
+                : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
 
             // Exclude all orders represented in this dispatch: their reservations are the
             // only commitments this dispatch is allowed to consume.
@@ -307,12 +379,22 @@ public sealed class DispatchService
         foreach (var request in requests)
         {
             var source = sourceById[request.SalesOrderLineId];
-            dispatch.Lines.Add(new DispatchLine
+            var remaining = request.Quantity;
+            foreach (var packLine in packLinesForDispatch.Where(x => x.SalesOrderLineId == source.Id))
             {
-                SalesOrderLineId = source.Id, ItemId = source.ItemId,
-                ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
-                UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = request.Quantity
-            });
+                var available = Math.Max(0m, packLine.Quantity - dispatchedByPackLine.GetValueOrDefault(packLine.Id));
+                var take = Math.Min(remaining, available);
+                if (take <= 0) continue;
+                dispatch.Lines.Add(new DispatchLine
+                {
+                    SalesOrderLineId = source.Id, PackingLineId = packLine.Id, ItemId = source.ItemId,
+                    ItemCodeSnapshot = source.ItemCodeSnapshot, ItemNameSnapshot = source.ItemNameSnapshot,
+                    UnitOfMeasureSnapshot = source.UnitOfMeasureSnapshot, Quantity = take
+                });
+                remaining -= take;
+                if (remaining == 0) break;
+            }
+            if (remaining > 0) throw new InvalidOperationException("Packed quantity changed while preparing the dispatch. Refresh and try again.");
         }
         db.DispatchDocuments.Add(dispatch);
         db.StockMovements.Add(new StockMovement
@@ -345,7 +427,7 @@ public sealed class DispatchService
 
     public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = CreateContext();
         var q = db.DispatchDocuments.AsNoTracking().Include(x => x.Lines).AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {

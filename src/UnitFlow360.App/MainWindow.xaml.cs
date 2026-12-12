@@ -34,6 +34,17 @@ public partial class MainWindow : Window
         LoadDispatches();
     }
 
+    private void OpenPacking_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PackingWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadSalesOrders();
+            LoadDispatches();
+            LoadInventory();
+            LoadDashboard();
+        }
+    }
+
     private void OpenProcurement_Click(object sender, RoutedEventArgs e)
     {
         if (new ProcurementWindow { Owner = this }.ShowDialog() == true)
