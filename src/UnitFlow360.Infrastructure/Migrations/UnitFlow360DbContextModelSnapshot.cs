@@ -228,6 +228,16 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
             b.HasKey("Id"); b.HasIndex("DispatchNumber").IsUnique(); b.HasIndex("PartyId", "DispatchDate"); b.ToTable("DispatchDocuments");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchStatusUpdate", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("DispatchDocumentId").HasColumnType("INTEGER");
+            b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<DateTime>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.Property<string>("ReceivedBy").HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(500).HasColumnType("TEXT");
+            b.HasKey("Id"); b.HasIndex("DispatchDocumentId", "UpdatedAtUtc"); b.ToTable("DispatchStatusUpdates");
+        });
         modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchLine", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -446,6 +456,12 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.HasOne("UnitFlow360.Core.Entities.PackingLine", "PackingLine").WithMany()
                 .HasForeignKey("PackingLineId").OnDelete(DeleteBehavior.Restrict);
             b.Navigation("DispatchDocument"); b.Navigation("SalesOrderLine"); b.Navigation("PackingLine");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.DispatchStatusUpdate", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.DispatchDocument", "DispatchDocument").WithMany()
+                .HasForeignKey("DispatchDocumentId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("DispatchDocument");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.PackingDocument", b =>
         {

@@ -16,6 +16,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<StockMovementLine> StockMovementLines => Set<StockMovementLine>();
     public DbSet<DispatchDocument> DispatchDocuments => Set<DispatchDocument>();
     public DbSet<DispatchLine> DispatchLines => Set<DispatchLine>();
+    public DbSet<DispatchStatusUpdate> DispatchStatusUpdates => Set<DispatchStatusUpdate>();
     public DbSet<PackingDocument> PackingDocuments => Set<PackingDocument>();
     public DbSet<PackingLine> PackingLines => Set<PackingLine>();
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
@@ -148,6 +149,18 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasIndex(x => x.DispatchNumber).IsUnique();
             entity.HasIndex(x => new { x.PartyId, x.DispatchDate });
             entity.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DispatchStatusUpdate>(entity =>
+        {
+            entity.ToTable("DispatchStatusUpdates");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.ReceivedBy).HasMaxLength(150);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.DispatchDocumentId, x.UpdatedAtUtc });
+            entity.HasOne(x => x.DispatchDocument).WithMany()
+                .HasForeignKey(x => x.DispatchDocumentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DispatchLine>(entity =>
