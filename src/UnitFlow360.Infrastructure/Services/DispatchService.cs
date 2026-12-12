@@ -9,6 +9,7 @@ public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, strin
 public sealed record DispatchChallanLine(string ItemCode, string ItemName, string Unit, decimal Quantity);
 public sealed record DispatchChallanData(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, string Notes, string OrderNumbers, IReadOnlyList<DispatchChallanLine> Lines)
 { public decimal TotalQuantity => Lines.Sum(x => x.Quantity); }
+public sealed record DispatchStatusHistoryRow(string Status, DateTime UpdatedAtUtc, string ReceivedBy, string Notes);
 public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
 public sealed record DispatchPartyOption(int Id, string Code, string Name, string? TransporterName);
@@ -453,6 +454,65 @@ public sealed class DispatchService
             document.Lines.OrderBy(x => x.ItemCodeSnapshot).ThenBy(x => x.ItemNameSnapshot)
                 .Select(x => new DispatchChallanLine(x.ItemCodeSnapshot, x.ItemNameSnapshot,
                     x.UnitOfMeasureSnapshot, x.Quantity)).ToList());
+    }
+
+    public static bool IsValidDeliveryStatusTransition(string currentStatus, string nextStatus)
+    {
+        var current = (currentStatus ?? string.Empty).Trim();
+        var next = (nextStatus ?? string.Empty).Trim();
+        return (current, next) switch
+        {
+            ("Posted", "In Transit") => true,
+            ("Posted", "Delivered") => true,
+            ("In Transit", "Delivered") => true,
+            ("In Transit", "Delivery Failed") => true,
+            ("Delivery Failed", "In Transit") => true,
+            ("Delivery Failed", "Delivered") => true,
+            _ => false
+        };
+    }
+
+    public void UpdateDeliveryStatus(string dispatchNumber, string nextStatus, string? receivedBy, string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(dispatchNumber))
+            throw new InvalidOperationException("Select a dispatch document.");
+        var status = (nextStatus ?? string.Empty).Trim();
+        if (status is not ("In Transit" or "Delivered" or "Delivery Failed"))
+            throw new InvalidOperationException("Choose In Transit, Delivered or Delivery Failed.");
+        var receiver = Clean(receivedBy);
+        var note = Clean(notes);
+        if (receiver?.Length > 150 || note?.Length > 500)
+            throw new InvalidOperationException("Receiver name is limited to 150 characters and notes to 500 characters.");
+        if (status == "Delivered" && receiver is null)
+            throw new InvalidOperationException("Enter the name of the person who received the goods.");
+
+        using var db = CreateContext();
+        using var transaction = db.Database.BeginTransaction();
+        var document = db.DispatchDocuments.SingleOrDefault(x => x.DispatchNumber == dispatchNumber.Trim())
+            ?? throw new InvalidOperationException("Dispatch document not found.");
+        if (!IsValidDeliveryStatusTransition(document.Status, status))
+            throw new InvalidOperationException($"Delivery status cannot change from '{document.Status}' to '{status}'.");
+        document.Status = status;
+        db.DispatchStatusUpdates.Add(new DispatchStatusUpdate
+        {
+            DispatchDocumentId = document.Id,
+            Status = status,
+            UpdatedAtUtc = DateTime.UtcNow,
+            ReceivedBy = receiver,
+            Notes = note
+        });
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
+    public IReadOnlyList<DispatchStatusHistoryRow> GetDeliveryHistory(string dispatchNumber)
+    {
+        using var db = CreateContext();
+        return db.DispatchStatusUpdates.AsNoTracking()
+            .Where(x => x.DispatchDocument!.DispatchNumber == dispatchNumber)
+            .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.Id)
+            .Select(x => new DispatchStatusHistoryRow(x.Status, x.UpdatedAtUtc,
+                x.ReceivedBy ?? string.Empty, x.Notes ?? string.Empty)).ToList();
     }
 
     public IReadOnlyList<DispatchRegisterRow> GetRegister(string? search = null)
