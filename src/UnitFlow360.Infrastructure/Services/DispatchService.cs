@@ -6,7 +6,10 @@ namespace UnitFlow360.Infrastructure.Services;
 
 public sealed record DispatchableOrderRow(string OrderNumber, DateTime OrderDate, string PartyName, string Status, int LineCount, decimal OrderedQuantity, decimal DispatchedQuantity, decimal PendingQuantity);
 public sealed record DispatchableLineRow(int SalesOrderLineId, int ItemId, string ItemCode, string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal Pending, decimal UnitPrice);
-public sealed record DispatchChallanLine(string ItemCode, string ItemName, string Unit, decimal Quantity);\npublic sealed record DispatchChallanData(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, string Notes, string OrderNumbers, IReadOnlyList<DispatchChallanLine> Lines)\n{ public decimal TotalQuantity => Lines.Sum(x => x.Quantity); }\npublic sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
+public sealed record DispatchChallanLine(string ItemCode, string ItemName, string Unit, decimal Quantity);
+public sealed record DispatchChallanData(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, string Notes, string OrderNumbers, IReadOnlyList<DispatchChallanLine> Lines)
+{ public decimal TotalQuantity => Lines.Sum(x => x.Quantity); }
+public sealed record DispatchRegisterRow(string DispatchNumber, DateTime DispatchDate, string PartyCode, string PartyName, string Transporter, string VehicleNumber, string LrNumber, int LineCount, decimal TotalQuantity, string Status);
 public sealed record DispatchLineRequest(int SalesOrderLineId, decimal Quantity);
 public sealed record DispatchPartyOption(int Id, string Code, string Name, string? TransporterName);
 public sealed class ConsolidatedDispatchLine
