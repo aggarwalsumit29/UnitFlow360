@@ -249,7 +249,7 @@ public partial class ReportsCentreWindow : Window
             XlsxExportService.Write(dialog.FileName, new[] { SheetFromGrid("Stock Movements", StockGrid), SheetFromGrid("Customer Orders", SalesGrid),
                 SheetFromGrid("Pending Orders", PendingGrid), SheetFromGrid("Purchase Orders", PurchaseGrid), SheetFromGrid("Goods Receipts", ReceiptGrid),
                 SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),\n                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid) });
-            MessageBox.Show("Excel workbook exported with six report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Excel workbook exported with nine report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { MessageBox.Show("The workbook could not be saved. " + ex.Message, "Excel export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
