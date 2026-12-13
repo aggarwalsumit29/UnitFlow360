@@ -42,6 +42,7 @@
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
 - [x] On-hand, reserved, and available quantities (confirmed customer orders reserve stock; dispatch release remains pending).
 - [x] Reorder and low-stock indicators.
+- [x] Read-only replenishment planning using available stock, reservations and outstanding purchase orders.
 
 **Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
 
