@@ -19,6 +19,20 @@ public sealed class SupplierReturnService
     public SupplierReturnService(Func<UnitFlow360DbContext> factory)
         => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
 
+    public static decimal CalculatePendingReturn(decimal acceptedQuantity, decimal previouslyReturned)
+    {
+        if (acceptedQuantity < 0 || previouslyReturned < 0 || previouslyReturned > acceptedQuantity)
+            throw new ArgumentOutOfRangeException(nameof(previouslyReturned), "Returned quantity must be between zero and accepted quantity.");
+        return acceptedQuantity - previouslyReturned;
+    }
+
+    public static decimal CalculatePendingReplacement(decimal returnedQuantity, decimal replacementReceived)
+    {
+        if (returnedQuantity < 0 || replacementReceived < 0 || replacementReceived > returnedQuantity)
+            throw new ArgumentOutOfRangeException(nameof(replacementReceived), "Replacement received must be between zero and returned quantity.");
+        return returnedQuantity - replacementReceived;
+    }
+
     public IReadOnlyList<SupplierReturnableLine> GetReturnableLines(string? search = null)
     {
         using var db = _factory();
@@ -41,7 +55,7 @@ public sealed class SupplierReturnService
         return lines.Select(x => new SupplierReturnableLine(x.GoodsReceiptId, x.Id, x.GoodsReceipt!.ReceiptNumber,
             x.GoodsReceipt.PurchaseOrderNumberSnapshot, x.ItemId, x.ItemCodeSnapshot,
             x.ItemNameSnapshot, x.UnitOfMeasureSnapshot, x.AcceptedQuantity,
-            returned.GetValueOrDefault(x.Id), Math.Max(0m, x.AcceptedQuantity - returned.GetValueOrDefault(x.Id))))
+            returned.GetValueOrDefault(x.Id), CalculatePendingReturn(x.AcceptedQuantity, returned.GetValueOrDefault(x.Id))))
             .Where(x => x.PendingReturn > 0)
             .OrderByDescending(x => x.ReceiptNumber).ThenBy(x => x.ItemCode).ToList();
     }
@@ -152,7 +166,7 @@ public sealed class SupplierReturnService
             throw new InvalidOperationException("This return is not awaiting a replacement.");
         var line = doc.Lines.SingleOrDefault(x => x.Id == returnLineId)
             ?? throw new InvalidOperationException("Select a line from this supplier return.");
-        var pending = line.Quantity - line.ReplacementReceivedQuantity;
+        var pending = CalculatePendingReplacement(line.Quantity, line.ReplacementReceivedQuantity);
         if (quantity > pending)
             throw new InvalidOperationException($"Replacement quantity exceeds pending quantity. Pending: {pending:0.###}.");
         var movement = new StockMovement
@@ -183,7 +197,7 @@ public sealed class SupplierReturnService
             .OrderBy(x => x.Id)
             .Select(x => new SupplierReturnDetailLine(x.Id, x.ItemCodeSnapshot, x.ItemNameSnapshot,
                 x.UnitOfMeasureSnapshot, x.Quantity, x.ReplacementReceivedQuantity,
-                Math.Max(0m, x.Quantity - x.ReplacementReceivedQuantity)))
+                CalculatePendingReplacement(x.Quantity, x.ReplacementReceivedQuantity)))
             .ToList();
     }
 
@@ -212,7 +226,7 @@ public sealed class SupplierReturnService
             .ToList().Select(x => new SupplierReturnRegisterRow(x.ReturnNumber, x.ReturnDate,
                 x.SupplierNameSnapshot, x.GoodsReceiptNumberSnapshot, x.ReturnType, x.Status,
                 x.Lines.Count, x.Lines.Sum(y => y.Quantity),
-                x.Lines.Sum(y => Math.Max(0m, y.Quantity - y.ReplacementReceivedQuantity)))).ToList();
+                x.Lines.Sum(y => CalculatePendingReplacement(y.Quantity, y.ReplacementReceivedQuantity)))).ToList();
     }
 
     private static string NextStockDocumentNumber(UnitFlow360DbContext db, DateTime date)
