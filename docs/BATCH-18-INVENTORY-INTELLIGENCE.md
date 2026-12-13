@@ -23,4 +23,4 @@ The item master does not maintain a cost basis and the stock ledger does not car
 - Read-only; no schema migration and no operational data writes.
 - Verify empty database, missing PO cost, no-movement stock, adjustment movements, date thresholds (29/30/89/90 days), reserved quantities and Excel/CSV output.
 - Windows CI and runtime acceptance are required. Do not treat as release-ready until the stacked prerequisites and this batch are validated.
-- Stacked on Batch 17 PR #20? No: this branch is based on Batch 17 PR #19, which itself depends on PR #18 and earlier batches. Do not merge independently.
+- Stacked on Batch 17 PR #19, Batch 16 PR #18 and earlier batches. Do not merge independently.
