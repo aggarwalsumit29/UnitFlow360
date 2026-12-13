@@ -158,6 +158,24 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
+            <TabItem Header="Customer Analysis" Padding="14,7">
+                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock x:Name="CustomerAnalysisSummaryText" Margin="0,0,0,10" FontWeight="SemiBold" Foreground="#17324D"/>
+                    <DataGrid x:Name="CustomerAnalysisGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Supplier Analysis" Padding="14,7">
+                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock x:Name="SupplierAnalysisSummaryText" Margin="0,0,0,10" FontWeight="SemiBold" Foreground="#17324D"/>
+                    <DataGrid x:Name="SupplierAnalysisGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Monthly Summary" Padding="14,7">
+                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock x:Name="MonthlySummaryText" Margin="0,0,0,10" FontWeight="SemiBold" Foreground="#17324D"/>
+                    <DataGrid x:Name="MonthlySummaryGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"/>
+                </Grid>
+            </TabItem>
         </TabControl>
         <Border Grid.Row="3" Background="White" Padding="14,8">
             <DockPanel><TextBlock Text="Reports are read-only. Export uses the currently displayed date-filtered rows." Foreground="#667788" FontSize="12"/><Button DockPanel.Dock="Right" Content="Close" Click="Close_Click" Padding="18,7"/></DockPanel>
