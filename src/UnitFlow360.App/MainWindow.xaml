@@ -73,6 +73,23 @@
                                 </DataGrid>
                             </StackPanel>
                         </Grid>
+
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="Top 5 Customers by Recorded Order Value" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardTopCustomersGrid" Height="190" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Top 5 Suppliers by Recorded Purchase Value" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardTopSuppliersGrid" Height="190" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Margin="0,18,0,0">
+                            <TextBlock Text="Monthly Business Activity — Last 6 Months" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="DashboardTrendSummaryText" Foreground="#667788" Margin="0,0,0,8"/>
+                            <DataGrid x:Name="DashboardMonthlyTrendGrid" Height="220" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
