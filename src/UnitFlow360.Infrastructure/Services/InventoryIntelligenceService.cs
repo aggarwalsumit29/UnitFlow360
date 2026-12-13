@@ -21,6 +21,16 @@ public sealed record InventoryIntelligenceSummary(
 /// </summary>
 public sealed class InventoryIntelligenceService
 {
+    public static string ClassifyMovementAge(int? daysSinceMovement, int slowMovingDays = 30, int nonMovingDays = 90)
+    {
+        if (slowMovingDays < 1 || nonMovingDays <= slowMovingDays)
+            throw new ArgumentOutOfRangeException(nameof(nonMovingDays),
+                "Non-moving threshold must be greater than the positive slow-moving threshold.");
+        if (!daysSinceMovement.HasValue || daysSinceMovement.Value >= nonMovingDays) return "Non-moving";
+        if (daysSinceMovement.Value >= slowMovingDays) return "Slow-moving";
+        return "Moving";
+    }
+
     public (InventoryIntelligenceSummary Summary, IReadOnlyList<InventoryIntelligenceRow> Rows)
         GetReport(int slowMovingDays = 30, int nonMovingDays = 90)
     {
@@ -75,8 +85,7 @@ public sealed class InventoryIntelligenceService
             var cost = latestCosts.GetValueOrDefault(item.Id);
             var estimatedValue = cost > 0 ? onHand * cost : (decimal?)null;
             var status = onHand <= 0 ? "No on-hand stock"
-                : !daysSince.HasValue || daysSince.Value >= nonMovingDays ? "Non-moving"
-                : daysSince.Value >= slowMovingDays ? "Slow-moving" : "Moving";
+                : ClassifyMovementAge(daysSince, slowMovingDays, nonMovingDays);
             return new InventoryIntelligenceRow(item.Code, item.Name, item.Category?.Name ?? "",
                 item.UnitOfMeasure, onHand, reserved, onHand - reserved, lastInbound, stockAge,
                 lastMovement, daysSince, cost > 0 ? cost : null, estimatedValue, status);
