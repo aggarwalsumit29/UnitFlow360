@@ -54,6 +54,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenReports_Click(object sender, RoutedEventArgs e)
+    {
+        new ReportsCentreWindow { Owner = this }.ShowDialog();
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;
