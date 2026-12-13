@@ -173,4 +173,87 @@ public partial class ReportsCentreWindow : Window
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private static object? ReadPropertyPath(object? item, string path)
+    {
+        foreach (var part in path.Split('.')) { if (item is null) return null; item = item.GetType().GetProperty(part, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)?.GetValue(item); }
+        return item;
+    }
+
+    private static XlsxSheet SheetFromGrid(string name, DataGrid grid)
+    {
+        var columns = grid.Columns.Where(c => c.Visibility == Visibility.Visible).OrderBy(c => c.DisplayIndex).ToList();
+        var headers = columns.Select(c => c.Header?.ToString() ?? "").ToList();
+        var rows = new List<IReadOnlyList<string?>>();
+        if (grid.ItemsSource is System.Collections.IEnumerable items)
+        foreach (var item in items)
+        {
+            if (item is null) continue;
+            var row = new List<string?>();
+            foreach (var column in columns)
+            {
+                var path = (column as DataGridTextColumn)?.Binding is System.Windows.Data.Binding binding ? binding.Path?.Path : null;
+                var value = path is null ? null : ReadPropertyPath(item, path);
+                row.Add(value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value?.ToString());
+            }
+            rows.Add(row);
+        }
+        return new XlsxSheet(name, headers, rows);
+    }
+
+    private void ExportExcel_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Title = "Export all reports to Excel", Filter = "Excel Workbook (*.xlsx)|*.xlsx", DefaultExt = ".xlsx", AddExtension = true,
+            FileName = "UnitFlow360-Reports-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".xlsx" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            XlsxExportService.Write(dialog.FileName, new[] { SheetFromGrid("Stock Movements", StockGrid), SheetFromGrid("Customer Orders", SalesGrid),
+                SheetFromGrid("Pending Orders", PendingGrid), SheetFromGrid("Purchase Orders", PurchaseGrid), SheetFromGrid("Goods Receipts", ReceiptGrid),
+                SheetFromGrid("Dispatch Delivery", DispatchGrid) });
+            MessageBox.Show("Excel workbook exported with six report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) { MessageBox.Show("The workbook could not be saved. " + ex.Message, "Excel export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void PrintCurrent_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReportsTabs.SelectedContent is not Grid host) return;
+        var grid = host.Children.OfType<DataGrid>().FirstOrDefault();
+        if (grid is null) return;
+        try
+        {
+            var columns = grid.Columns.Where(c => c.Visibility == Visibility.Visible).OrderBy(c => c.DisplayIndex).ToList();
+            var document = new FlowDocument { PageWidth = 1122.5, PageHeight = 793.7, PagePadding = new Thickness(28), ColumnWidth = double.PositiveInfinity, FontFamily = new FontFamily("Arial"), FontSize = 8 };
+            document.Blocks.Add(new Paragraph(new Run("UNITFLOW360 — " + (ReportsTabs.SelectedItem as TabItem)?.Header?.ToString()?.ToUpperInvariant())) { FontSize = 16, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center });
+            var (from, to) = SelectedRange();
+            document.Blocks.Add(new Paragraph(new Run($"Period: {from?.ToString("dd-MMM-yyyy") ?? "All"} to {to?.ToString("dd-MMM-yyyy") ?? "All"}    Generated: {DateTime.Now:dd-MMM-yyyy HH:mm}")));
+            var table = new Table { CellSpacing = 0, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0.4) };
+            foreach (var _ in columns) table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            var group = new TableRowGroup(); table.RowGroups.Add(group);
+            var header = new TableRow { Background = new SolidColorBrush(Color.FromRgb(23, 50, 77)), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+            foreach (var column in columns) header.Cells.Add(PrintCell(column.Header?.ToString() ?? ""));
+            group.Rows.Add(header);
+            if (grid.ItemsSource is System.Collections.IEnumerable items)
+            foreach (var item in items)
+            {
+                if (item is null) continue;
+                var row = new TableRow();
+                foreach (var column in columns)
+                {
+                    var path = (column as DataGridTextColumn)?.Binding is System.Windows.Data.Binding binding ? binding.Path?.Path : null;
+                    var value = path is null ? null : ReadPropertyPath(item, path);
+                    row.Cells.Add(PrintCell(value is IFormattable formattable ? formattable.ToString(null, CultureInfo.CurrentCulture) ?? "" : value?.ToString() ?? ""));
+                }
+                group.Rows.Add(row);
+            }
+            document.Blocks.Add(table);
+            var print = new PrintDialog();
+            if (print.ShowDialog(this) == true) { var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator; paginator.PageSize = new Size(print.PrintableAreaWidth, print.PrintableAreaHeight); print.PrintDocument(paginator, "UnitFlow360 Report"); }
+        }
+        catch (Exception ex) { MessageBox.Show("The report could not be printed. " + ex.Message, "Print failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private static TableCell PrintCell(string value) => new(new Paragraph(new Run(value)) { Margin = new Thickness(3, 2, 3, 2) }) { BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(0.3) };
+
 }
