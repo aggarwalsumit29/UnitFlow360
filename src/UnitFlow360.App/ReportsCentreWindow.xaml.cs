@@ -111,7 +111,7 @@ public partial class ReportsCentreWindow : Window
             InventoryIntelligenceGrid.ItemsSource = inventoryReport.Rows;
             var inventorySummary = inventoryReport.Summary;
             InventoryIntelligenceSummaryText.Text =
-                $"{inventorySummary.ItemCount:N0} active items    On hand: {inventorySummary.TotalOnHand:N3}    Reserved: {inventorySummary.TotalReserved:N3}    Available: {inventorySummary.TotalAvailable:N3}    Indicative value: {inventorySummary.EstimatedValue:N2}    No cost: {inventorySummary.ItemsWithoutCost:N0}    Slow: {inventorySummary.SlowMovingItems:N0}    Non-moving: {inventorySummary.NonMovingItems:N0}";
+                $"{inventorySummary.ItemCount:N0} active items    On hand: {inventorySummary.TotalOnHand:N3}    Reserved: {inventorySummary.TotalReserved:N3}    Available: {inventorySummary.TotalAvailable:N3}    Indicative value (items with cost): {inventorySummary.EstimatedValue:N2}    No cost: {inventorySummary.ItemsWithoutCost:N0}    Slow: {inventorySummary.SlowMovingItems:N0}    Non-moving: {inventorySummary.NonMovingItems:N0}";
         }
         catch (Exception ex)
         {
@@ -255,8 +255,9 @@ public partial class ReportsCentreWindow : Window
         {
             XlsxExportService.Write(dialog.FileName, new[] { SheetFromGrid("Stock Movements", StockGrid), SheetFromGrid("Customer Orders", SalesGrid),
                 SheetFromGrid("Pending Orders", PendingGrid), SheetFromGrid("Purchase Orders", PurchaseGrid), SheetFromGrid("Goods Receipts", ReceiptGrid),
-                SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),\n                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid) });
-            MessageBox.Show("Excel workbook exported with nine report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
+                SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),\n                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid),
+                SheetFromGrid("Inventory Intelligence", InventoryIntelligenceGrid) });
+            MessageBox.Show("Excel workbook exported with ten report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { MessageBox.Show("The workbook could not be saved. " + ex.Message, "Excel export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
