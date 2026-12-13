@@ -54,7 +54,7 @@
 - [x] Confirmed purchase orders with supplier and item snapshots.
 - [x] Partial goods receipts with accepted/rejected quantities.
 - [x] Accepted goods post stock receipts in the same database transaction as the GRN.
-- [ ] Supplier returns and replacement tracking.
+- [x] Supplier returns against posted GRNs, stock return movements, replacement tracking and credit-settlement status (Batch 20; accounting settlement excluded).
 - [x] Purchase history, pending quantities, and purchase order CSV export.
 - [x] Goods receipt register and CSV export.
 - [x] Procurement dashboard: open and overdue purchase orders, pending quantity/value, current-month order value and accepted/rejected receipts.
