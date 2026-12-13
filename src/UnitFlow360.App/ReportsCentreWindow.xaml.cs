@@ -10,6 +10,10 @@ using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
 
+internal sealed record CustomerAnalysisRow(string CustomerCode, string Customer, int OrderCount, decimal OrderedQuantity, decimal GrossAmount, decimal DiscountAmount, decimal NetOrderValue, decimal OutstandingQuantity);
+internal sealed record SupplierAnalysisRow(string SupplierCode, string Supplier, int PurchaseOrderCount, decimal OrderedQuantity, decimal AcceptedQuantity, decimal PendingQuantity, decimal RecordedOrderValue);
+internal sealed record MonthlyOperationsRow(string Month, int CustomerOrders, decimal CustomerOrderValue, int PurchaseOrders, decimal PurchaseOrderValue, int GoodsReceipts, decimal AcceptedReceiptQuantity, int Dispatches, decimal DispatchedQuantity);
+
 public partial class ReportsCentreWindow : Window
 {
     private readonly StockMovementReportService _stock = new();
@@ -67,6 +71,40 @@ public partial class ReportsCentreWindow : Window
                     && (!to.HasValue || x.DispatchDate.Date <= to.Value)).ToList();
             DispatchGrid.ItemsSource = dispatches;
             DispatchSummaryText.Text = $"{dispatches.Count:N0} dispatch(es)    Dispatched quantity: {dispatches.Sum(x => x.TotalQuantity):N3}";
+
+            var customerAnalysis = sales.GroupBy(x => new { x.PartyCode, x.PartyName })
+                .Select(g => new CustomerAnalysisRow(g.Key.PartyCode, g.Key.PartyName, g.Count(),
+                    g.Sum(x => x.TotalQuantity), g.Sum(x => x.GrossAmount), g.Sum(x => x.DiscountAmount),
+                    g.Sum(x => x.NetAmount), pending.Where(p => p.PartyCode == g.Key.PartyCode).Sum(p => p.PendingQuantity)))
+                .OrderByDescending(x => x.NetOrderValue).ThenBy(x => x.Customer).ToList();
+            CustomerAnalysisGrid.ItemsSource = customerAnalysis;
+            CustomerAnalysisSummaryText.Text = $"{customerAnalysis.Count:N0} customer(s)    Recorded order value: {customerAnalysis.Sum(x => x.NetOrderValue):N2}    Outstanding quantity: {customerAnalysis.Sum(x => x.OutstandingQuantity):N3}";
+
+            var supplierAnalysis = purchases.GroupBy(x => new { x.SupplierCode, x.SupplierName })
+                .Select(g => new SupplierAnalysisRow(g.Key.SupplierCode, g.Key.SupplierName, g.Count(),
+                    g.Sum(x => x.OrderedQuantity), g.Sum(x => x.AcceptedQuantity), g.Sum(x => x.PendingQuantity),
+                    g.Sum(x => x.OrderedLinesValue)))
+                .OrderByDescending(x => x.RecordedOrderValue).ThenBy(x => x.Supplier).ToList();
+            SupplierAnalysisGrid.ItemsSource = supplierAnalysis;
+            SupplierAnalysisSummaryText.Text = $"{supplierAnalysis.Count:N0} supplier(s)    Recorded PO value: {supplierAnalysis.Sum(x => x.RecordedOrderValue):N2}    Pending quantity: {supplierAnalysis.Sum(x => x.PendingQuantity):N3}";
+
+            var monthlyKeys = sales.Select(x => new DateTime(x.OrderDate.Year, x.OrderDate.Month, 1))
+                .Concat(purchases.Select(x => new DateTime(x.OrderDate.Year, x.OrderDate.Month, 1)))
+                .Concat(receipts.Select(x => new DateTime(x.ReceiptDate.Year, x.ReceiptDate.Month, 1)))
+                .Concat(dispatches.Select(x => new DateTime(x.DispatchDate.Year, x.DispatchDate.Month, 1)))
+                .Distinct().OrderBy(x => x).ToList();
+            var monthly = monthlyKeys.Select(month => new MonthlyOperationsRow(month.ToString("MMM yyyy", CultureInfo.InvariantCulture),
+                sales.Count(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month),
+                sales.Where(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month).Sum(x => x.NetAmount),
+                purchases.Count(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month),
+                purchases.Where(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month).Sum(x => x.OrderedLinesValue),
+                receipts.Count(x => x.ReceiptDate.Year == month.Year && x.ReceiptDate.Month == month.Month),
+                receipts.Where(x => x.ReceiptDate.Year == month.Year && x.ReceiptDate.Month == month.Month).Sum(x => x.AcceptedQuantity),
+                dispatches.Count(x => x.DispatchDate.Year == month.Year && x.DispatchDate.Month == month.Month),
+                dispatches.Where(x => x.DispatchDate.Year == month.Year && x.DispatchDate.Month == month.Month).Sum(x => x.TotalQuantity)))
+                .ToList();
+            MonthlySummaryGrid.ItemsSource = monthly;
+            MonthlySummaryText.Text = $"{monthly.Count:N0} month(s)    Customer order value: {monthly.Sum(x => x.CustomerOrderValue):N2}    Purchase order value: {monthly.Sum(x => x.PurchaseOrderValue):N2}";
         }
         catch (Exception ex)
         {
@@ -210,7 +248,7 @@ public partial class ReportsCentreWindow : Window
         {
             XlsxExportService.Write(dialog.FileName, new[] { SheetFromGrid("Stock Movements", StockGrid), SheetFromGrid("Customer Orders", SalesGrid),
                 SheetFromGrid("Pending Orders", PendingGrid), SheetFromGrid("Purchase Orders", PurchaseGrid), SheetFromGrid("Goods Receipts", ReceiptGrid),
-                SheetFromGrid("Dispatch Delivery", DispatchGrid) });
+                SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),\n                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid) });
             MessageBox.Show("Excel workbook exported with six report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { MessageBox.Show("The workbook could not be saved. " + ex.Message, "Excel export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
