@@ -20,10 +20,12 @@
                 <DatePicker x:Name="ToDateBox" Width="145" Height="32" Margin="0,0,16,0"/>
                 <Button Content="Apply Filters" Click="ApplyFilters_Click" Padding="14,7" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
                 <Button Content="Clear Dates" Click="ClearDates_Click" Padding="14,7" Margin="0,0,8,0"/>
-                <Button Content="Refresh All" Click="RefreshAll_Click" Padding="14,7"/>
+                <Button Content="Refresh All" Click="RefreshAll_Click" Padding="14,7" Margin="0,0,8,0"/>
+                <Button Content="Export All to Excel" Click="ExportExcel_Click" Padding="14,7" Margin="0,0,8,0" Background="#217346" Foreground="White" BorderThickness="0"/>
+                <Button Content="Print Current Report" Click="PrintCurrent_Click" Padding="14,7"/>
             </WrapPanel>
         </Border>
-        <TabControl Grid.Row="2" Margin="14,0,14,12">
+        <TabControl x:Name="ReportsTabs" Grid.Row="2" Margin="14,0,14,12">
             <TabItem Header="Stock Movements" Padding="14,7">
                 <Grid Margin="12">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
