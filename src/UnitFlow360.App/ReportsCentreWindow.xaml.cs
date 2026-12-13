@@ -317,7 +317,7 @@ public partial class ReportsCentreWindow : Window
             }
             document.Blocks.Add(table);
             var print = new PrintDialog();
-            if (print.ShowDialog(this) == true) { var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator; paginator.PageSize = new Size(print.PrintableAreaWidth, print.PrintableAreaHeight); print.PrintDocument(paginator, "UnitFlow360 Report"); }
+            if (print.ShowDialog() == true) { var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator; paginator.PageSize = new Size(print.PrintableAreaWidth, print.PrintableAreaHeight); print.PrintDocument(paginator, "UnitFlow360 Report"); }
         }
         catch (Exception ex) { MessageBox.Show("The report could not be printed. " + ex.Message, "Print failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
