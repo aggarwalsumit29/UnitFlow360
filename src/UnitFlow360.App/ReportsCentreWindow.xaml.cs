@@ -20,6 +20,7 @@ public partial class ReportsCentreWindow : Window
     private readonly SalesOrderService _sales = new();
     private readonly ProcurementService _procurement = new();
     private readonly DispatchService _dispatch = new();
+    private readonly InventoryIntelligenceService _inventoryIntelligence = new();
 
     public ReportsCentreWindow()
     {
@@ -105,6 +106,12 @@ public partial class ReportsCentreWindow : Window
                 .ToList();
             MonthlySummaryGrid.ItemsSource = monthly;
             MonthlySummaryText.Text = $"{monthly.Count:N0} month(s)    Customer order value: {monthly.Sum(x => x.CustomerOrderValue):N2}    Purchase order value: {monthly.Sum(x => x.PurchaseOrderValue):N2}";
+
+            var inventoryReport = _inventoryIntelligence.GetReport();
+            InventoryIntelligenceGrid.ItemsSource = inventoryReport.Rows;
+            var inventorySummary = inventoryReport.Summary;
+            InventoryIntelligenceSummaryText.Text =
+                $"{inventorySummary.ItemCount:N0} active items    On hand: {inventorySummary.TotalOnHand:N3}    Reserved: {inventorySummary.TotalReserved:N3}    Available: {inventorySummary.TotalAvailable:N3}    Indicative value: {inventorySummary.EstimatedValue:N2}    No cost: {inventorySummary.ItemsWithoutCost:N0}    Slow: {inventorySummary.SlowMovingItems:N0}    Non-moving: {inventorySummary.NonMovingItems:N0}";
         }
         catch (Exception ex)
         {
@@ -252,6 +259,27 @@ public partial class ReportsCentreWindow : Window
             MessageBox.Show("Excel workbook exported with nine report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { MessageBox.Show("The workbook could not be saved. " + ex.Message, "Excel export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void ExportInventoryIntelligence_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = InventoryIntelligenceGrid.ItemsSource as IEnumerable<InventoryIntelligenceRow>
+            ?? Array.Empty<InventoryIntelligenceRow>();
+        ExportRows("UnitFlow360-Inventory-Intelligence",
+            new[] { "Item Code", "Item Name", "Category", "Unit", "On Hand", "Reserved", "Available",
+                "Last Inbound", "Stock Age Days", "Last Movement", "Days Since Movement",
+                "Last Recorded PO Cost", "Indicative Stock Value", "Movement Status" },
+            rows.Select(x => new string?[] { x.ItemCode, x.ItemName, x.Category, x.Unit,
+                x.OnHand.ToString("0.###", CultureInfo.InvariantCulture),
+                x.Reserved.ToString("0.###", CultureInfo.InvariantCulture),
+                x.Available.ToString("0.###", CultureInfo.InvariantCulture),
+                x.LastInboundDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                x.StockAgeDays?.ToString(CultureInfo.InvariantCulture) ?? "",
+                x.LastMovementDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                x.DaysSinceMovement?.ToString(CultureInfo.InvariantCulture) ?? "",
+                x.LastRecordedPurchaseCost?.ToString("0.00", CultureInfo.InvariantCulture) ?? "",
+                x.EstimatedStockValue?.ToString("0.00", CultureInfo.InvariantCulture) ?? "",
+                x.MovementStatus }));
     }
 
     private void PrintCurrent_Click(object sender, RoutedEventArgs e)
