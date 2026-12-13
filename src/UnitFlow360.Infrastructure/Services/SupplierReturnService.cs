@@ -4,11 +4,11 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
-public sealed record SupplierReturnableLine(int GoodsReceiptLineId, string ReceiptNumber,
+public sealed record SupplierReturnableLine(int GoodsReceiptId, int GoodsReceiptLineId, string ReceiptNumber,
     string PurchaseOrderNumber, int ItemId, string ItemCode, string ItemName, string Unit,
     decimal AcceptedQuantity, decimal PreviouslyReturned, decimal PendingReturn);
 public sealed record SupplierReturnLineInput(int GoodsReceiptLineId, decimal Quantity, string? Reason = null);
-public sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate,
+public sealed record SupplierReturnDetailLine(int Id, string ItemCode, string ItemName, string Unit, decimal ReturnedQuantity, decimal ReplacementReceivedQuantity, decimal ReplacementPendingQuantity);\npublic sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate,
     string SupplierName, string GoodsReceiptNumber, string ReturnType, string Status,
     int LineCount, decimal ReturnedQuantity, decimal ReplacementPendingQuantity);
 
@@ -38,7 +38,7 @@ public sealed class SupplierReturnService
             .GroupBy(x => x.GoodsReceiptLineId)
             .Select(g => new { Id = g.Key, Quantity = g.Sum(y => y.Quantity) })
             .ToDictionary(x => x.Id, x => x.Quantity);
-        return lines.Select(x => new SupplierReturnableLine(x.Id, x.GoodsReceipt!.ReceiptNumber,
+        return lines.Select(x => new SupplierReturnableLine(x.GoodsReceiptId, x.Id, x.GoodsReceipt!.ReceiptNumber,
             x.GoodsReceipt.PurchaseOrderNumberSnapshot, x.ItemId, x.ItemCodeSnapshot,
             x.ItemNameSnapshot, x.UnitOfMeasureSnapshot, x.AcceptedQuantity,
             returned.GetValueOrDefault(x.Id), Math.Max(0m, x.AcceptedQuantity - returned.GetValueOrDefault(x.Id))))
@@ -173,6 +173,18 @@ public sealed class SupplierReturnService
             ? "Replacement Received" : "Partially Replaced";
         db.SaveChanges();
         tx.Commit();
+    }
+
+    public IReadOnlyList<SupplierReturnDetailLine> GetReturnLines(string returnNumber)
+    {
+        using var db = _factory();
+        return db.SupplierReturns.AsNoTracking().Where(x => x.ReturnNumber == returnNumber)
+            .SelectMany(x => x.Lines)
+            .OrderBy(x => x.Id)
+            .Select(x => new SupplierReturnDetailLine(x.Id, x.ItemCodeSnapshot, x.ItemNameSnapshot,
+                x.UnitOfMeasureSnapshot, x.Quantity, x.ReplacementReceivedQuantity,
+                Math.Max(0m, x.Quantity - x.ReplacementReceivedQuantity)))
+            .ToList();
     }
 
     public void MarkCreditSettled(string returnNumber)
