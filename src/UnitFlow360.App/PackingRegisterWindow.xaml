@@ -1,0 +1,36 @@
+<Window x:Class="UnitFlow360.App.PackingRegisterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Packing Register" Height="620" Width="1050" MinHeight="500" MinWidth="850"
+        WindowStartupLocation="CenterOwner" Background="#F3F6FA">
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Packing Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+            <TextBlock Text="Posted packing documents with their customer order references and quantities." Foreground="#667788" Margin="0,4,0,0"/>
+        </StackPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+            <TextBox x:Name="SearchBox" Width="330" Height="34" Padding="8" VerticalContentAlignment="Center"
+                     ToolTip="Search packing number, order number or customer" TextChanged="Search_TextChanged"/>
+            <Button Content="Refresh" Click="Refresh_Click" Padding="14,6" Margin="8,0,0,0"/>
+            <Button Content="Print Packing List" Click="PrintPacking_Click" Padding="14,6" Margin="8,0,0,0"/>
+            <Button Content="Export CSV" Click="Export_Click" Padding="14,6" Margin="8,0,0,0"/>
+        </DockPanel>
+        <DataGrid x:Name="RegisterGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  Background="White" BorderBrush="#DCE4EC" RowHeight="36">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Packing No." Binding="{Binding PackingNumber}" Width="150"/>
+                <DataGridTextColumn Header="Date" Binding="{Binding PackingDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
+                <DataGridTextColumn Header="Order No." Binding="{Binding OrderNumber}" Width="150"/>
+                <DataGridTextColumn Header="Customer" Binding="{Binding PartyName}" Width="*"/>
+                <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="80"/>
+                <DataGridTextColumn Header="Packed Qty" Binding="{Binding TotalQuantity, StringFormat=N3}" Width="120"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <TextBlock x:Name="SummaryText" Foreground="#667788" VerticalAlignment="Center"/>
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Padding="20,8"/>
+        </DockPanel>
+    </Grid>
+</Window>
