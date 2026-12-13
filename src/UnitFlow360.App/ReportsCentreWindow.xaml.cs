@@ -255,7 +255,8 @@ public partial class ReportsCentreWindow : Window
         {
             XlsxExportService.Write(dialog.FileName, new[] { SheetFromGrid("Stock Movements", StockGrid), SheetFromGrid("Customer Orders", SalesGrid),
                 SheetFromGrid("Pending Orders", PendingGrid), SheetFromGrid("Purchase Orders", PurchaseGrid), SheetFromGrid("Goods Receipts", ReceiptGrid),
-                SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),\n                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid),
+                SheetFromGrid("Dispatch Delivery", DispatchGrid), SheetFromGrid("Customer Analysis", CustomerAnalysisGrid),
+                SheetFromGrid("Supplier Analysis", SupplierAnalysisGrid), SheetFromGrid("Monthly Summary", MonthlySummaryGrid),
                 SheetFromGrid("Inventory Intelligence", InventoryIntelligenceGrid) });
             MessageBox.Show("Excel workbook exported with ten report worksheets.", "UnitFlow360", MessageBoxButton.OK, MessageBoxImage.Information);
         }
