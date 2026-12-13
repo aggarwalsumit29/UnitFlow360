@@ -45,7 +45,7 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Customer Sales" Padding="14,7">
+            <TabItem Header="Customer Orders" Padding="14,7">
                 <Grid Margin="12">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
@@ -90,7 +90,7 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Supplier Purchases" Padding="14,7">
+            <TabItem Header="Purchase Orders" Padding="14,7">
                 <Grid Margin="12">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
