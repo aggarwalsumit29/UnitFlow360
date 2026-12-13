@@ -34,13 +34,13 @@ public partial class ReportsCentreWindow : Window
             var (from, to) = SelectedRange();
             var stock = _stock.GetReport(from, to);
             StockGrid.ItemsSource = stock;
-            StockSummaryText.Text = $"{stock.Count:N0} movement line(s)    Net movement quantity: {stock.Sum(x => x.Quantity):N3}";
+            StockSummaryText.Text = $"{stock.Count:N0} movement line(s)    Total movement quantity: {stock.Sum(x => x.Quantity):N3}";
 
             var sales = _sales.GetOrderSummaries(fromDate: from, toDate: to);
             SalesGrid.ItemsSource = sales;
-            SalesSummaryText.Text = $"{sales.Count:N0} order(s)    Net sales value: {sales.Sum(x => x.NetAmount):N2}";
+            SalesSummaryText.Text = $"{sales.Count:N0} order(s)    Order value: {sales.Sum(x => x.NetAmount):N2}";
 
-            var pending = _sales.GetPendingOrdersAtLeastDaysOld(1)
+            var pending = _sales.GetPendingOrdersAtLeastDaysOld(0)
                 .Where(x => (!from.HasValue || x.OrderDate.Date >= from.Value)
                     && (!to.HasValue || x.OrderDate.Date <= to.Value)).ToList();
             PendingGrid.ItemsSource = pending;
