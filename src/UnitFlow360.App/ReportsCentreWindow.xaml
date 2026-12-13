@@ -176,6 +176,18 @@
                     <DataGrid x:Name="MonthlySummaryGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"/>
                 </Grid>
             </TabItem>
+
+            <TabItem Header="Inventory Intelligence" Padding="14,7">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="Current stock activity and indicative valuation. Slow-moving: no movement for 30–89 days; non-moving: 90+ days." Foreground="#667788" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBlock x:Name="InventoryIntelligenceSummaryText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#17324D"/>
+                        <Button DockPanel.Dock="Right" Content="Export CSV" Click="ExportInventoryIntelligence_Click" Padding="14,7"/>
+                    </DockPanel>
+                    <DataGrid x:Name="InventoryIntelligenceGrid" Grid.Row="2" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" RowHeight="32"/>
+                </Grid>
+            </TabItem>
         </TabControl>
         <Border Grid.Row="3" Background="White" Padding="14,8">
             <DockPanel><TextBlock Text="Reports are read-only. Export uses the currently displayed date-filtered rows." Foreground="#667788" FontSize="12"/><Button DockPanel.Dock="Right" Content="Close" Click="Close_Click" Padding="18,7"/></DockPanel>
