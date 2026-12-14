@@ -153,7 +153,7 @@ Implemented on `development/supplier-returns-batch-3`:
 - Windows CI restore, build, test, publish and packaging passed; 75/75 tests passed and Windows x64 package generated.
 
 Integrated Release 1.0 validation:
-- Windows CI on integration revision `59ba372a` passed restore, Release build, **152/152 tests**, EF model snapshot validation (empty diagnostic migration), self-contained Windows x64 publish and ZIP packaging.
+- Windows CI on integration revision `f7014caa` passed restore, Release build, **152/152 tests**, EF model snapshot validation (empty diagnostic migration), self-contained Windows x64 publish and ZIP packaging. The published executable smoke test also passed and created the LocalAppData database.
 - Automated tests now cover production material returns/close-out, SQLite backup/restore, restore rollback on migration failure, and clean-database migrations.
 - The NETSDK1236 warning remains for Roslyn BuildHost `.deps.json` and `.runtimeconfig.json` files during single-file publish; runtime verification is still required.
 - Complete Windows 10/11 user-acceptance testing, including offline startup, install/upgrade, backup/restore and real business workflows, remains outstanding.
