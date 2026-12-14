@@ -13,18 +13,28 @@ public static class DatabaseBootstrapper
     }
 
     public static UnitFlow360DbContext CreateDbContext()
-    {
-        var databasePath = GetDatabasePath();
-        var options = new DbContextOptionsBuilder<UnitFlow360DbContext>()
-            .UseSqlite($"Data Source={databasePath};Foreign Keys=True")
-            .Options;
+        => CreateDbContext(GetDatabasePath());
 
+    public static UnitFlow360DbContext CreateDbContext(string databasePath)
+    {
+        if (string.IsNullOrWhiteSpace(databasePath))
+            throw new ArgumentException("A database path is required.", nameof(databasePath));
+        var fullPath = Path.GetFullPath(databasePath);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrWhiteSpace(directory))
+            Directory.CreateDirectory(directory);
+        var options = new DbContextOptionsBuilder<UnitFlow360DbContext>()
+            .UseSqlite($"Data Source={fullPath};Foreign Keys=True;Pooling=False")
+            .Options;
         return new UnitFlow360DbContext(options);
     }
 
     public static void InitializeDatabase()
+        => InitializeDatabase(GetDatabasePath());
+
+    public static void InitializeDatabase(string databasePath)
     {
-        using var db = CreateDbContext();
+        using var db = CreateDbContext(databasePath);
         db.Database.Migrate();
     }
 }

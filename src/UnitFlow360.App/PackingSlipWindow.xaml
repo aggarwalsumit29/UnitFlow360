@@ -1,0 +1,24 @@
+<Window x:Class="UnitFlow360.App.PackingSlipWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Packing List Preview" Height="760" Width="980"
+        MinHeight="600" MinWidth="760" WindowStartupLocation="CenterOwner"
+        Background="#F3F6FA">
+    <DockPanel Margin="16">
+        <Border DockPanel.Dock="Top" Background="White" Padding="12" CornerRadius="8" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel>
+                    <TextBlock x:Name="DocumentTitle" Text="Packing List" FontSize="19" FontWeight="SemiBold" Foreground="#17324D"/>
+                    <TextBlock Text="Review packed quantities, then print or save using Microsoft Print to PDF." Foreground="#667788" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Print / Save PDF" Click="Print_Click" Padding="16,8" Background="#176B87" Foreground="White" BorderThickness="0" Margin="0,0,8,0"/>
+                    <Button Content="Close" IsCancel="True" Padding="16,8"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Background="White" BorderBrush="#DCE4EC" BorderThickness="1" Padding="10">
+            <DocumentViewer x:Name="PreviewViewer"/>
+        </Border>
+    </DockPanel>
+</Window>

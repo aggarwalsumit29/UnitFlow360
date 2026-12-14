@@ -3,7 +3,12 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace UnitFlow360.Infrastructure.Data;
 
-public sealed class UnitFlow360DbContextFactory : IDesignTimeDbContextFactory<UnitFlow360DbContext>
+/// <summary>
+/// Provides a deterministic SQLite context for EF Core migration tooling.
+/// The design-time database is never the user's application database.
+/// </summary>
+public sealed class UnitFlow360DesignTimeDbContextFactory
+    : IDesignTimeDbContextFactory<UnitFlow360DbContext>
 {
     public UnitFlow360DbContext CreateDbContext(string[] args)
     {

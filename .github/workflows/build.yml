@@ -4,7 +4,7 @@ run-name: UnitFlow360 | PR #${{ github.event.pull_request.number || 'main' }} | 
 
 on:
   push:
-    branches: [ main, development/procurement-batch-2 ]
+    branches: [ main, development/procurement-batch-2, development/production-execution-batch-22 ]
   pull_request:
     branches: [ main, development/customer-fulfilment, development/procurement-batch-2 ]
   workflow_dispatch:
@@ -40,6 +40,24 @@ jobs:
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         run: dotnet publish src/UnitFlow360.App/UnitFlow360.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/UnitFlow360-win-x64
 
+      - name: Smoke test packaged Windows first-run database
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        shell: pwsh
+        run: |
+          $dataDirectory = Join-Path $env:LOCALAPPDATA 'UnitFlow360'
+          if (Test-Path $dataDirectory) { Remove-Item -LiteralPath $dataDirectory -Recurse -Force }
+          $application = Join-Path $PWD 'artifacts/UnitFlow360-win-x64/UnitFlow360.App.exe'
+          if (-not (Test-Path $application)) { throw "Published UnitFlow360 executable was not found." }
+          $process = Start-Process -FilePath $application -ArgumentList '--smoke-test' -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0) { throw "Packaged application smoke test failed with exit code $($process.ExitCode)." }
+          $database = Join-Path $dataDirectory 'unitflow360.db'
+          if (-not (Test-Path $database)) { throw "Packaged application did not create its LocalAppData SQLite database." }
+          Write-Host "Packaged application started, applied migrations and created $database"
+      - name: Include per-user install and uninstall helpers
+        shell: pwsh
+        run: |
+          Copy-Item scripts/Install-UnitFlow360.cmd artifacts/UnitFlow360-win-x64/
+          Copy-Item scripts/Uninstall-UnitFlow360.cmd artifacts/UnitFlow360-win-x64/
       - name: Package Windows build
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         shell: pwsh
