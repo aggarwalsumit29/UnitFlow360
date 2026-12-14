@@ -325,7 +325,7 @@ public sealed class InventoryService
         var movements = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         return items.Select(x => new StocktakeItemRow(x.Id, x.Code, x.Name, x.UnitOfMeasure,
@@ -359,7 +359,7 @@ public sealed class InventoryService
         var oldLines = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         var differences = requested.Select(x => new
