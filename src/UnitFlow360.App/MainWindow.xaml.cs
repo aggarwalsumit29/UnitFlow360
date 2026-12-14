@@ -58,6 +58,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenBackupRestore_Click(object sender, RoutedEventArgs e)
+    {
+        new BackupRestoreWindow { Owner = this }.ShowDialog();
+    }
+
     private void OpenReports_Click(object sender, RoutedEventArgs e)
     {
         new ReportsCentreWindow { Owner = this }.ShowDialog();
