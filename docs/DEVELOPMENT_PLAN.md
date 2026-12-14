@@ -53,7 +53,7 @@
 - [x] Confirmed purchase orders with supplier and item snapshots.
 - [x] Partial goods receipts with accepted/rejected quantities.
 - [x] Accepted goods post stock receipts in the same database transaction as the GRN.
-- [ ] Supplier returns and replacement tracking.
+- [x] Supplier returns and replacement tracking (supplier return posting, return register, replacement PO linkage and receipt-status reconciliation).
 - [x] Purchase history, pending quantities, and purchase order CSV export.
 - [x] Goods receipt register and CSV export.
 - [x] Procurement dashboard: open and overdue purchase orders, pending quantity/value, current-month order value and accepted/rejected receipts.
@@ -62,6 +62,8 @@
 - [x] Overdue purchase order report with pending lines, quantity, value and days overdue.
 - [x] Calendar-year monthly purchase and receipt summary with all 12 months represented.
 - [x] CSV exports for supplier, item, overdue and monthly procurement reports.
+- [x] Supplier return register and pending replacement reports with CSV exports.
+- [x] Procurement reports count only posted goods receipts and exclude draft/cancelled purchase orders from purchasing summaries.
 
 **Acceptance:** partial receipts update outstanding purchase quantities correctly.
 
@@ -127,3 +129,25 @@
 ## Working rule
 
 Implement one milestone at a time. Do not mark a feature complete until its acceptance checks pass.
+
+## Batch 3 — Supplier returns and replacements (implementation complete; final hardening in progress)
+
+Implemented on `development/supplier-returns-batch-3`:
+- Supplier return records linked to original posted goods-receipt lines.
+- Accepted-quantity limits, supplier matching, duplicate-line and over-return validation.
+- Atomic supplier-return posting with a stock issue movement.
+- Negative on-hand stock protection before posting a return.
+- Replacement purchase-order linkage restricted to the original supplier and confirmed purchase orders.
+- Replacement purchase orders validated to cover the returned item quantities, including quantities already allocated to other linked returns.
+- Replacement status initialized from posted receipt progress and updated for ordered, partially received and fully received states.
+- Supplier return register and returnable quantity queries.
+- WPF supplier-return entry, eligible receipt-line and register screens.
+- Replacement receipt status reconciliation for ordered, partially received and fully received quantities.
+- EF Core migration and model snapshot aligned; temporary diagnostic generated an empty migration.
+- Automated workflow tests cover stock reduction, return limits, supplier matching, replacement PO coverage and posted-only procurement analytics.
+- Windows CI restore, build, test, publish and packaging passed; 75/75 tests passed and Windows x64 package generated.
+
+Final hardening still required:
+- Re-run Windows CI after patched cryptography dependency pins and confirm vulnerability warnings are cleared.
+- Investigate SDK 11 single-file warning for Roslyn BuildHost `.deps.json` and `.runtimeconfig.json` files; the packaged app includes the executable and BuildHost configuration files, but runtime validation is still required.
+- Complete Windows user-acceptance testing, including backup/restore and real workflow checks.

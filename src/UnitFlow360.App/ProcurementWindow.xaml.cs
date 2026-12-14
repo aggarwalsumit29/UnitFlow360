@@ -47,6 +47,13 @@ public partial class ProcurementWindow : Window
         new ProcurementReportsWindow { Owner = this }.ShowDialog();
     }
 
+    private void SupplierReturns_Click(object sender, RoutedEventArgs e)
+    {
+        new SupplierReturnsWindow { Owner = this }.ShowDialog();
+        LoadPurchaseOrders();
+        LoadGoodsReceipts();
+    }
+
     private void NewPurchaseOrder_Click(object sender, RoutedEventArgs e)
     {
         if (new PurchaseOrderEditorWindow { Owner = this }.ShowDialog() == true) LoadPurchaseOrders();

@@ -10,10 +10,13 @@ namespace UnitFlow360.App;
 public partial class ProcurementReportsWindow : Window
 {
     private readonly ProcurementAnalyticsService _service = new();
+    private readonly SupplierReturnService _supplierReturnService = new();
     private IReadOnlyList<SupplierPurchaseSummary> _supplierRows = Array.Empty<SupplierPurchaseSummary>();
     private IReadOnlyList<ItemPurchaseHistoryRow> _itemRows = Array.Empty<ItemPurchaseHistoryRow>();
     private IReadOnlyList<OverduePurchaseOrderRow> _overdueRows = Array.Empty<OverduePurchaseOrderRow>();
     private IReadOnlyList<MonthlyPurchaseSummary> _monthlyRows = Array.Empty<MonthlyPurchaseSummary>();
+    private IReadOnlyList<SupplierReturnRegisterRow> _supplierReturnRows = Array.Empty<SupplierReturnRegisterRow>();
+    private IReadOnlyList<SupplierReturnRegisterRow> _pendingReplacementRows = Array.Empty<SupplierReturnRegisterRow>();
 
     public ProcurementReportsWindow()
     {
@@ -31,6 +34,7 @@ public partial class ProcurementReportsWindow : Window
         RefreshItems();
         RefreshOverdue();
         RefreshMonthly();
+        RefreshSupplierReturns();
     }
 
     private void RefreshDashboard()
@@ -60,6 +64,14 @@ public partial class ProcurementReportsWindow : Window
     {
         _overdueRows = _service.GetOverduePurchaseOrders(AsOfDate);
         OverdueGrid.ItemsSource = _overdueRows;
+    }
+
+    private void RefreshSupplierReturns()
+    {
+        _supplierReturnRows = _supplierReturnService.GetRegister(SupplierReturnSearchBox.Text);
+        _pendingReplacementRows = _supplierReturnRows.Where(x => !string.Equals(x.ReplacementStatus, "Received", StringComparison.OrdinalIgnoreCase)).ToList();
+        SupplierReturnGrid.ItemsSource = _supplierReturnRows;
+        PendingReplacementGrid.ItemsSource = _pendingReplacementRows;
     }
 
     private void RefreshMonthly()
@@ -92,6 +104,7 @@ public partial class ProcurementReportsWindow : Window
     private void SupplierRefresh_Click(object sender, RoutedEventArgs e) => Safe(RefreshSuppliers);
     private void ItemRefresh_Click(object sender, RoutedEventArgs e) => Safe(RefreshItems);
     private void MonthlyRefresh_Click(object sender, RoutedEventArgs e) => Safe(RefreshMonthly);
+    private void SupplierReturnRefresh_Click(object sender, RoutedEventArgs e) => Safe(RefreshSupplierReturns);
     private void Safe(Action action) { try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Report refresh failed", MessageBoxButton.OK, MessageBoxImage.Warning); } }
 
     private void SupplierExport_Click(object sender, RoutedEventArgs e) => Export("UnitFlow360-Supplier-Purchase-Summary",
@@ -115,6 +128,17 @@ public partial class ProcurementReportsWindow : Window
         CsvExportService.ToCsv(new[] { "Year", "Month", "PO Count", "Ordered Value", "Accepted Qty", "Rejected Qty" },
             _monthlyRows.Select(x => new[] { x.Year.ToString(CultureInfo.InvariantCulture), x.Month.ToString("00", CultureInfo.InvariantCulture),
                 x.PurchaseOrderCount.ToString(CultureInfo.InvariantCulture), F(x.OrderedValue), F(x.AcceptedQuantity), F(x.RejectedQuantity) })));
+
+    private void SupplierReturnExport_Click(object sender, RoutedEventArgs e) => Export("UnitFlow360-Supplier-Return-Register",
+        CsvExportService.ToCsv(new[] { "Return Number", "Return Date", "Supplier ID", "Supplier", "Status", "Replacement Status", "Replacement PO", "Line Count", "Total Qty" },
+            _supplierReturnRows.Select(x => new[] { x.ReturnNumber, D(x.ReturnDate), x.SupplierId.ToString(CultureInfo.InvariantCulture),
+                x.SupplierName, x.Status, x.ReplacementStatus, x.ReplacementPurchaseOrderNumber ?? "",
+                x.LineCount.ToString(CultureInfo.InvariantCulture), F(x.TotalQuantity) })));
+
+    private void PendingReplacementExport_Click(object sender, RoutedEventArgs e) => Export("UnitFlow360-Pending-Replacements",
+        CsvExportService.ToCsv(new[] { "Return Number", "Return Date", "Supplier", "Replacement Status", "Replacement PO", "Line Count", "Total Qty" },
+            _pendingReplacementRows.Select(x => new[] { x.ReturnNumber, D(x.ReturnDate), x.SupplierName,
+                x.ReplacementStatus, x.ReplacementPurchaseOrderNumber ?? "", x.LineCount.ToString(CultureInfo.InvariantCulture), F(x.TotalQuantity) })));
 
     private static string F(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static string D(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

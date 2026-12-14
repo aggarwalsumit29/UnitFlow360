@@ -379,6 +379,23 @@ public sealed class ProcurementService
         order.Status = order.Lines.All(x => newReceived.GetValueOrDefault(x.Id) >= x.OrderedQuantity)
             ? "Received" : "PartiallyReceived";
         order.UpdatedAtUtc = DateTime.UtcNow;
+
+        // Keep every supplier return linked to this replacement PO in sync with
+        // the actual accepted receipt progress. Rejected quantities do not count
+        // as replacement fulfilment.
+        var linkedReturns = db.SupplierMaterialReturns
+            .Where(x => x.SupplierId == order.SupplierId
+                && x.ReplacementPurchaseOrderNumber == order.OrderNumber
+                && x.Status == "Posted")
+            .ToList();
+        var hasAcceptedReplacementQuantity = newReceived.Values.Any(x => x > 0);
+        foreach (var supplierReturn in linkedReturns)
+        {
+            supplierReturn.ReplacementStatus = order.Status == "Received"
+                ? "Received"
+                : hasAcceptedReplacementQuantity ? "PartiallyReceived" : "Ordered";
+        }
+
         db.SaveChanges();
         transaction.Commit();
         return receipt.ReceiptNumber;

@@ -139,6 +139,24 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.HasIndex("Status", "RequestDate");
             b.ToTable("PurchaseRequests");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturn", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Supplier", null).WithMany()
+                .HasForeignKey("SupplierId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturnLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.GoodsReceiptLine", null).WithMany()
+                .HasForeignKey("GoodsReceiptLineId").OnDelete(DeleteBehavior.Restrict).IsRequired()
+                .HasConstraintName("FK_SupplierMaterialReturnLines_GoodsReceiptLines_GoodsReceiptLi~");
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.SupplierMaterialReturn", "SupplierMaterialReturn").WithMany("Lines")
+                .HasForeignKey("SupplierMaterialReturnId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                .HasConstraintName("FK_SupplierMaterialReturnLines_SupplierMaterialReturns_Supplier~");
+            b.Navigation("SupplierMaterialReturn");
+        });
+
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequestLine", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -317,6 +335,43 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.ToTable("PartyMaterialReturnLines");
         });
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturn", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<DateTime>("ReturnDate").HasColumnType("TEXT");
+            b.Property<string>("ReturnNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("ReplacementPurchaseOrderNumber").HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("ReplacementStatus").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<int>("SupplierId").HasColumnType("INTEGER");
+            b.Property<string>("SupplierCodeSnapshot").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("SupplierNameSnapshot").IsRequired().HasMaxLength(150).HasColumnType("TEXT");
+            b.Property<string>("SupplierReference").HasMaxLength(100).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("SupplierId");
+            b.HasIndex("ReturnNumber").IsUnique();
+            b.ToTable("SupplierMaterialReturns");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturnLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("GoodsReceiptLineId").HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<decimal>("Quantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<string>("Reason").IsRequired().HasMaxLength(300).HasColumnType("TEXT");
+            b.Property<int>("SupplierMaterialReturnId").HasColumnType("INTEGER");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("GoodsReceiptLineId");
+            b.HasIndex("ItemId");
+            b.HasIndex("SupplierMaterialReturnId");
+            b.ToTable("SupplierMaterialReturnLines");
+        });
+
         modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovement", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -460,6 +515,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierQuotation", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.PartyMaterialReturn", b => b.Navigation("Lines"));
+        modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierMaterialReturn", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseOrder", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.GoodsReceipt", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.StockMovement", b => b.Navigation("Lines"));

@@ -10,6 +10,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="＋ New Purchase Order" Click="NewPurchaseOrder_Click" Padding="16,9" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
                 <Button Content="Batch 2: Quotations &amp; Returns" Click="Batch2_Click" Padding="14,9" Margin="0,0,8,0"/>
+                <Button Content="Batch 3: Supplier Returns" Click="SupplierReturns_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Reports" Click="Reports_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Confirm Order" Click="ConfirmPurchaseOrder_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Receive Goods" Click="ReceiveGoods_Click" Padding="14,9" Margin="0,0,8,0"/>

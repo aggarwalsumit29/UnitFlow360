@@ -28,8 +28,10 @@ public sealed class ProcurementAnalyticsService
     public ProcurementDashboardSummary GetDashboard(DateTime asOfDate)
     {
         using var db = _contextFactory();
-        var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines).ToList();
-        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt).ToList();
+        var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => (x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received")).ToList();
+        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted").ToList();
         var acceptedByLine = receipts.GroupBy(x => x.PurchaseOrderLineId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.AcceptedQuantity));
         var open = orders.Where(x => x.Status is "Ordered" or "PartiallyReceived").ToList();
@@ -54,7 +56,8 @@ public sealed class ProcurementAnalyticsService
     public IReadOnlyList<SupplierPurchaseSummary> GetSupplierSummary(DateTime? fromDate = null, DateTime? toDate = null, string? search = null)
     {
         using var db = _contextFactory();
-        var query = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines).AsQueryable();
+        var query = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
+            .Where(x => x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received").AsQueryable();
         if (fromDate.HasValue) query = query.Where(x => x.OrderDate >= fromDate.Value.Date);
         if (toDate.HasValue) query = query.Where(x => x.OrderDate < toDate.Value.Date.AddDays(1));
         if (!string.IsNullOrWhiteSpace(search))
@@ -64,7 +67,8 @@ public sealed class ProcurementAnalyticsService
         }
         var orders = query.ToList();
         var lineIds = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
-        var accepted = db.GoodsReceiptLines.AsNoTracking().Where(x => lineIds.Contains(x.PurchaseOrderLineId))
+        var accepted = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => lineIds.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted")
             .GroupBy(x => x.PurchaseOrderLineId).ToDictionary(g => g.Key, g => g.Sum(y => y.AcceptedQuantity));
         return orders.GroupBy(x => new { x.SupplierId, x.SupplierCodeSnapshot, x.SupplierNameSnapshot })
             .Select(g =>
@@ -81,7 +85,9 @@ public sealed class ProcurementAnalyticsService
     public IReadOnlyList<ItemPurchaseHistoryRow> GetItemPurchaseHistory(DateTime? fromDate = null, DateTime? toDate = null, string? search = null)
     {
         using var db = _contextFactory();
-        var query = db.PurchaseOrderLines.AsNoTracking().Include(x => x.PurchaseOrder).AsQueryable();
+        var query = db.PurchaseOrderLines.AsNoTracking().Include(x => x.PurchaseOrder)
+            .Where(x => x.PurchaseOrder != null
+                && (x.PurchaseOrder.Status == "Ordered" || x.PurchaseOrder.Status == "PartiallyReceived" || x.PurchaseOrder.Status == "Received")).AsQueryable();
         if (fromDate.HasValue) query = query.Where(x => x.PurchaseOrder != null && x.PurchaseOrder.OrderDate >= fromDate.Value.Date);
         if (toDate.HasValue) query = query.Where(x => x.PurchaseOrder != null && x.PurchaseOrder.OrderDate < toDate.Value.Date.AddDays(1));
         if (!string.IsNullOrWhiteSpace(search))
@@ -91,7 +97,8 @@ public sealed class ProcurementAnalyticsService
         }
         var lines = query.ToList();
         var ids = lines.Select(x => x.Id).ToList();
-        var receipts = db.GoodsReceiptLines.AsNoTracking().Where(x => ids.Contains(x.PurchaseOrderLineId)).ToList();
+        var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => ids.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted").ToList();
         return lines.GroupBy(x => new { x.ItemId, x.ItemCodeSnapshot, x.ItemNameSnapshot, x.UnitOfMeasureSnapshot })
             .Select(g =>
             {
@@ -115,7 +122,8 @@ public sealed class ProcurementAnalyticsService
             .Where(x => x.ExpectedDate.HasValue && x.ExpectedDate.Value < asOfDate.Date
                 && (x.Status == "Ordered" || x.Status == "PartiallyReceived")).ToList();
         var ids = orders.SelectMany(x => x.Lines).Select(x => x.Id).ToList();
-        var accepted = db.GoodsReceiptLines.AsNoTracking().Where(x => ids.Contains(x.PurchaseOrderLineId))
+        var accepted = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
+            .Where(x => ids.Contains(x.PurchaseOrderLineId) && x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted")
             .GroupBy(x => x.PurchaseOrderLineId).ToDictionary(g => g.Key, g => g.Sum(y => y.AcceptedQuantity));
         return orders.Select(order =>
         {
@@ -134,9 +142,11 @@ public sealed class ProcurementAnalyticsService
     {
         using var db = _contextFactory();
         var orders = db.PurchaseOrders.AsNoTracking().Include(x => x.Lines)
-            .Where(x => x.OrderDate.Year == year).ToList();
+            .Where(x => x.OrderDate.Year == year
+                && (x.Status == "Ordered" || x.Status == "PartiallyReceived" || x.Status == "Received")).ToList();
         var receipts = db.GoodsReceiptLines.AsNoTracking().Include(x => x.GoodsReceipt)
-            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
+            .Where(x => x.GoodsReceipt != null && x.GoodsReceipt.Status == "Posted"
+                && x.GoodsReceipt.ReceiptDate.Year == year).ToList();
         return Enumerable.Range(1, 12).Select(month =>
         {
             var monthOrders = orders.Where(x => x.OrderDate.Month == month).ToList();
