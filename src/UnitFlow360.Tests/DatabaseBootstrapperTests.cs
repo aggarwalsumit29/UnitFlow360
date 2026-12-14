@@ -17,7 +17,7 @@ public sealed class DatabaseBootstrapperTests
             DatabaseBootstrapper.InitializeDatabase(database);
             DatabaseBootstrapper.InitializeDatabase(database);
 
-            using var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly");
+            using var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly;Pooling=False");
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name;";
