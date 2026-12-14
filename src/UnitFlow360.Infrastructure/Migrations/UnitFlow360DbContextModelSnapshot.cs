@@ -48,14 +48,14 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.ProductionOrder", "ProductionOrder").WithMany()
-                .HasForeignKey("ProductionOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                .HasForeignKey("ProductionOrderId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_ProductionExecutionDocuments_ProductionOrders_ProductionOrderId").IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.StockMovement", null).WithMany()
                 .HasForeignKey("StockMovementId").OnDelete(DeleteBehavior.Restrict).IsRequired();
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionLine", b =>
         {
             b.HasOne("UnitFlow360.Core.Entities.ProductionExecutionDocument", "ProductionExecutionDocument").WithMany("Lines")
-                .HasForeignKey("ProductionExecutionDocumentId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                .HasForeignKey("ProductionExecutionDocumentId").OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_ProductionExecutionLines_ProductionExecutionDocuments_ProductionExecutionDocumentId").IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.Navigation("ProductionExecutionDocument");
