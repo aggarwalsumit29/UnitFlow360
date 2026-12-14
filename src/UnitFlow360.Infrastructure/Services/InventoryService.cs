@@ -43,7 +43,7 @@ public sealed class InventoryService
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
             g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
-                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+                ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         var orderLines = db.SalesOrderLines.AsNoTracking()
             .Where(x => ids.Contains(x.ItemId) && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
             .Select(x => new { x.Id, x.ItemId, x.Quantity }).ToList();
@@ -241,8 +241,8 @@ public sealed class InventoryService
         var rows = new List<ItemStockLedgerRow>(entries.Count);
         foreach (var entry in entries)
         {
-            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" ? entry.Quantity : 0m;
-            var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity : 0m;
+            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" ? entry.Quantity : entry.MovementType == "StocktakeDelta" && entry.Quantity > 0 ? entry.Quantity : 0m;
+            var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity : entry.MovementType == "StocktakeDelta" && entry.Quantity < 0 ? -entry.Quantity : 0m;
             balance += stockIn - stockOut;
             rows.Add(new ItemStockLedgerRow(entry.MovementDate, entry.DocumentNumber,
                 entry.MovementType, entry.Reference, stockIn, stockOut, balance, entry.Notes));
@@ -277,7 +277,7 @@ public sealed class InventoryService
                 .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
                 g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
-                    ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m));
+                    ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
             foreach (var entry in requested)
             {
                 var available = balances.GetValueOrDefault(entry.ItemId);
@@ -407,7 +407,7 @@ public sealed class InventoryService
         var lines = db.StockMovementLines.Where(x => x.ItemId == itemId)
             .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         return lines.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
-            ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : 0m);
+            ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
     }
 
     public IReadOnlyList<StockMovement> GetLedger(int? itemId = null)
