@@ -8,7 +8,7 @@ public sealed class DatabaseBackupServiceTests
 {
     private static void CreateDatabase(string path, string value)
     {
-        using var connection = new SqliteConnection($"Data Source={path}");
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "CREATE TABLE Inventory (Id INTEGER PRIMARY KEY, Value TEXT NOT NULL); INSERT INTO Inventory (Id, Value) VALUES (1, $value);";
@@ -18,7 +18,7 @@ public sealed class DatabaseBackupServiceTests
 
     private static string ReadValue(string path)
     {
-        using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly");
+        using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM Inventory WHERE Id = 1;";
