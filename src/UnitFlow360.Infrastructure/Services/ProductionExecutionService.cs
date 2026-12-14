@@ -20,6 +20,23 @@ public sealed record ProductionIssueInput(int ItemId, decimal Quantity);
 /// </summary>
 public sealed class ProductionExecutionService
 {
+    public static decimal CalculateMaximumProducibleQuantity(decimal plannedQuantity,
+        IEnumerable<(decimal IssuedQuantity, decimal QuantityPer, decimal ScrapPercent)> components)
+    {
+        if (plannedQuantity <= 0) throw new ArgumentOutOfRangeException(nameof(plannedQuantity));
+        ArgumentNullException.ThrowIfNull(components);
+        var rows = components.ToList();
+        if (rows.Count == 0) throw new ArgumentException("At least one BOM component is required.", nameof(components));
+        if (rows.Any(x => x.IssuedQuantity < 0 || x.QuantityPer <= 0 || x.ScrapPercent < 0 || x.ScrapPercent > 100))
+            throw new ArgumentOutOfRangeException(nameof(components));
+        var supported = rows.Select(x =>
+        {
+            var perUnit = x.QuantityPer * (1m + x.ScrapPercent / 100m);
+            return decimal.Floor(x.IssuedQuantity / perUnit * 1000m) / 1000m;
+        });
+        return Math.Min(plannedQuantity, supported.Min());
+    }
+
     public IReadOnlyList<ProductionExecutionOrderRow> GetOrders()
     {
         using var db = DatabaseBootstrapper.CreateDbContext();
@@ -170,14 +187,9 @@ public sealed class ProductionExecutionService
             throw new InvalidOperationException($"Receipt exceeds remaining production quantity. Remaining: {order.PlannedQuantity - produced:0.###}.");
 
         var issued = GetIssuedQuantities(db, order.Id);
-        var producible = order.PlannedQuantity;
-        foreach (var line in bom.Lines)
-        {
-            var perUnit = line.QuantityPer * (1m + line.ScrapPercent / 100m);
-            var issuedQty = issued.GetValueOrDefault(line.ComponentItemId);
-            var supported = perUnit <= 0 ? 0m : decimal.Floor(issuedQty / perUnit * 1000m) / 1000m;
-            producible = Math.Min(producible, supported);
-        }
+        var producible = CalculateMaximumProducibleQuantity(order.PlannedQuantity,
+            bom.Lines.Select(line => (issued.GetValueOrDefault(line.ComponentItemId),
+                line.QuantityPer, line.ScrapPercent)));
         if (produced + quantity > producible)
             throw new InvalidOperationException($"Insufficient issued components to support this receipt. Issued materials currently support up to {producible:0.###} finished units; already received {produced:0.###}.");
 
