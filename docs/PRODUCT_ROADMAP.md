@@ -123,7 +123,7 @@ Unless separately approved, defer cloud, multi-user/network deployment, accounti
 - Quarantine releases are counted as usable inbound stock consistently in inventory, stocktake, replenishment and production availability calculations.
 - A SQLite backup/restore service and UI are included. Backups are integrity/foreign-key checked; restore creates a pre-restore safety copy and rolls back if migration fails.
 - The package workflow includes per-user Windows install/uninstall helpers. Uninstall deliberately preserves the database and backups.
-- Windows CI on integration revision `bdf25859` passed Release build, **147 tests**, Windows x64 publish and ZIP packaging. The EF snapshot diagnostic was empty and passed. This run preceded the newest backup/restore and clean-migration tests, so it is not the final validation of the current head.
+- Windows CI on integration revision `59ba372a` passed Release build, **152 tests**, EF model snapshot validation (generated diagnostic migration was empty), self-contained Windows x64 publish and ZIP packaging. This run includes the backup/restore and clean-database migration tests. The current head after this code revision contains documentation-only updates; its final PR build is also being checked.
 - A `NETSDK1236` publish warning remains for Roslyn BuildHost configuration files. The package can be generated, but runtime behaviour must be verified on Windows.
 
 ## Remaining Release 1.0 acceptance gates
