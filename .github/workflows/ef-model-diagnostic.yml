@@ -42,6 +42,11 @@ jobs:
         run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
       - name: Publish Windows x64 application
         run: dotnet publish src/UnitFlow360.App/UnitFlow360.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/UnitFlow360-win-x64
+      - name: Include per-user install and uninstall helpers
+        shell: pwsh
+        run: |
+          Copy-Item scripts/Install-UnitFlow360.cmd artifacts/UnitFlow360-win-x64/
+          Copy-Item scripts/Uninstall-UnitFlow360.cmd artifacts/UnitFlow360-win-x64/
       - name: Package Windows build
         shell: pwsh
         run: Compress-Archive -Path artifacts/UnitFlow360-win-x64/* -DestinationPath artifacts/UnitFlow360-Windows-x64.zip -Force
