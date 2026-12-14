@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   diagnose:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v4
@@ -21,7 +21,7 @@ jobs:
       - name: Restore infrastructure
         run: dotnet restore src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj
       - name: Generate model diff migration
-        run: dotnet ef migrations add DiagnoseModelSnapshotDiff --project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --startup-project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --output-dir Migrations
+        run: dotnet ef migrations add DiagnoseModelSnapshotDiff --project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --startup-project src/UnitFlow360.App/UnitFlow360.App.csproj --output-dir Migrations
       - name: Print generated migration
         shell: bash
         run: |
