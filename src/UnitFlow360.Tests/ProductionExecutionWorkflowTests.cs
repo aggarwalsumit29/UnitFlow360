@@ -145,7 +145,7 @@ public sealed class ProductionExecutionWorkflowTests
         using var beforeDb = new UnitFlow360DbContext(fixture.Options);
         var movementCount = beforeDb.StockMovements.Count();
         Assert.Throws<InvalidOperationException>(() => service.ReturnUnusedMaterials(fixture.OrderNumber,
-            new[] { new ProductionIssueInput(fixture.RawItemId, 10.001m) }, new DateTime(2026, 12, 3)));
+            new[] { new ProductionMaterialReturnInput(fixture.RawItemId, 10.001m) }, new DateTime(2026, 12, 3)));
 
         using var afterDb = new UnitFlow360DbContext(fixture.Options);
         Assert.Equal(movementCount, afterDb.StockMovements.Count());
@@ -164,7 +164,7 @@ public sealed class ProductionExecutionWorkflowTests
         service.ReceiveFinishedGoods(fixture.OrderNumber, 5m, new DateTime(2026, 12, 3));
 
         Assert.Throws<InvalidOperationException>(() => service.ReturnUnusedMaterials(fixture.OrderNumber,
-            new[] { new ProductionIssueInput(fixture.RawItemId, 2m) }, new DateTime(2026, 12, 4)));
+            new[] { new ProductionMaterialReturnInput(fixture.RawItemId, 2m) }, new DateTime(2026, 12, 4)));
         Assert.Equal(10m, GetRawOnHand(fixture));
     }
 
