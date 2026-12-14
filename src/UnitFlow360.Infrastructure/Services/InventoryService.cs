@@ -8,6 +8,11 @@ public sealed record InventoryBalanceRow(int ItemId, string ItemCode, string Ite
     string CategoryName, string UnitOfMeasure, decimal OnHand, decimal Reserved,
     decimal Available, decimal ReorderLevel, decimal TargetStockLevel, string Status);
 public sealed record InventoryItemOption(int Id, string DisplayName);
+public sealed record QuarantinedInventoryRow(int ItemId, string ItemCode, string ItemName,
+    string UnitOfMeasure, decimal QuarantinedQuantity);
+public sealed record StockMovementRegisterRow(DateTime MovementDate, string DocumentNumber,
+    string MovementType, string ItemCode, string ItemName, string UnitOfMeasure,
+    decimal Quantity, string Reference, string Notes);
 public sealed record StocktakeItemRow(int ItemId, string ItemCode, string ItemName, string UnitOfMeasure, decimal SystemQuantity);
 public sealed record StockLedgerRow(string DocumentNumber, DateTime MovementDate,
     string MovementType, string Reference, int LineCount, string Notes);
@@ -68,6 +73,86 @@ public sealed class InventoryService
         };
     }
 
+public IReadOnlyList<QuarantinedInventoryRow> GetQuarantinedBalances(string? search = null)
+    {
+        using var db = CreateContext();
+        var items = db.Items.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code).ToList();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            items = items.Where(x => x.Code.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        var ids = items.Select(x => x.Id).ToList();
+        var movements = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var balances = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type == "Quarantine" ? x.Quantity
+                : x.Type == "QuarantineRelease" ? -x.Quantity : 0m));
+        return items.Select(x => new QuarantinedInventoryRow(x.Id, x.Code, x.Name,
+                x.UnitOfMeasure, balances.GetValueOrDefault(x.Id)))
+            .Where(x => x.QuarantinedQuantity > 0)
+            .OrderBy(x => x.ItemCode).ToList();
+    }
+
+public string ReleaseQuarantinedStock(DateTime releaseDate,
+        IEnumerable<(int ItemId, decimal Quantity)> entries, string? reference = null, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var requested = entries.ToList();
+        if (requested.Count == 0) throw new InvalidOperationException("Enter at least one quarantine quantity to release.");
+        if (requested.Any(x => x.ItemId <= 0 || x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
+            throw new InvalidOperationException("Release quantities must be positive and have at most 3 decimal places.");
+        if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("An item can appear only once in a quarantine release.");
+
+        using var db = CreateContext();
+        using var transaction = db.Database.BeginTransaction();
+        var ids = requested.Select(x => x.ItemId).ToList();
+        var items = db.Items.Where(x => ids.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != ids.Count)
+            throw new InvalidOperationException("A release line refers to an inactive or missing item.");
+
+        var movements = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
+            .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
+        var quarantineBalances = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
+            g => g.Sum(x => x.Type == "Quarantine" ? x.Quantity
+                : x.Type == "QuarantineRelease" ? -x.Quantity : 0m));
+        foreach (var entry in requested)
+        {
+            var available = quarantineBalances.GetValueOrDefault(entry.ItemId);
+            if (entry.Quantity > available)
+                throw new InvalidOperationException($"Release quantity exceeds quarantine balance for {items[entry.ItemId].Code}. Quarantined: {available:0.###}; requested: {entry.Quantity:0.###}.");
+        }
+
+        var prefix = $"ST-{releaseDate:yyyy}-";
+        var last = db.StockMovements.Where(x => x.DocumentNumber.StartsWith(prefix))
+            .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
+        var sequence = 1;
+        if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) sequence = parsed + 1;
+        var movement = new StockMovement
+        {
+            DocumentNumber = prefix + sequence.ToString("D6"),
+            MovementType = "QuarantineRelease",
+            MovementDate = releaseDate.Date,
+            Reference = Clean(reference),
+            Notes = Clean(notes) ?? "Released from quarantine into usable inventory"
+        };
+        foreach (var entry in requested)
+        {
+            var item = items[entry.ItemId];
+            movement.Lines.Add(new StockMovementLine
+            {
+                ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = entry.Quantity
+            });
+        }
+        db.StockMovements.Add(movement);
+        db.SaveChanges();
+        transaction.Commit();
+        return movement.DocumentNumber;
+    }
+
     public IReadOnlyList<InventoryItemOption> GetActiveItems()
     {
         using var db = CreateContext();
@@ -81,6 +166,53 @@ public sealed class InventoryService
         return db.StockMovements.AsNoTracking().OrderByDescending(x => x.MovementDate)
             .ThenByDescending(x => x.Id).Select(x => new StockLedgerRow(x.DocumentNumber,
                 x.MovementDate, x.MovementType, x.Reference ?? "", x.Lines.Count, x.Notes ?? "")).ToList();
+    }
+
+public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? search = null,
+        string movementType = "All", DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+            throw new InvalidOperationException("The start date cannot be later than the end date.");
+
+        using var db = CreateContext();
+        var query = db.StockMovementLines.AsNoTracking()
+            .Include(x => x.StockMovement)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(movementType) && movementType != "All")
+            query = query.Where(x => x.StockMovement!.MovementType == movementType);
+        if (fromDate.HasValue)
+        {
+            var start = fromDate.Value.Date;
+            query = query.Where(x => x.StockMovement!.MovementDate >= start);
+        }
+        if (toDate.HasValue)
+        {
+            var endExclusive = toDate.Value.Date.AddDays(1);
+            query = query.Where(x => x.StockMovement!.MovementDate < endExclusive);
+        }
+
+        var rows = query
+            .OrderByDescending(x => x.StockMovement!.MovementDate)
+            .ThenByDescending(x => x.StockMovement!.DocumentNumber)
+            .ThenBy(x => x.ItemCodeSnapshot)
+            .Select(x => new StockMovementRegisterRow(
+                x.StockMovement!.MovementDate, x.StockMovement.DocumentNumber,
+                x.StockMovement.MovementType, x.ItemCodeSnapshot, x.ItemNameSnapshot,
+                x.UnitOfMeasureSnapshot, x.Quantity, x.StockMovement.Reference ?? "",
+                x.StockMovement.Notes ?? ""))
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            rows = rows.Where(x => x.DocumentNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.ItemCode.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.ItemName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Reference.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.Notes.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        return rows;
     }
 
     public IReadOnlyList<ItemStockLedgerRow> GetItemLedger(int itemId)
