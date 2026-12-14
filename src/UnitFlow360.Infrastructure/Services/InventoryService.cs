@@ -42,7 +42,7 @@ public sealed class InventoryService
         var lines = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = lines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         var orderLines = db.SalesOrderLines.AsNoTracking()
             .Where(x => ids.Contains(x.ItemId) && (x.SalesOrder!.Status == "Confirmed" || x.SalesOrder.Status == "PartiallyDispatched"))
@@ -240,7 +240,7 @@ public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? searc
         var rows = new List<ItemStockLedgerRow>(entries.Count);
         foreach (var entry in entries)
         {
-            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" ? entry.Quantity
+            var stockIn = entry.MovementType is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" or "QuarantineRelease" ? entry.Quantity
                 : entry.MovementType == "StocktakeDelta" && entry.Quantity > 0 ? entry.Quantity : 0m;
             var stockOut = entry.MovementType is "Issue" or "AdjustmentOut" ? entry.Quantity
                 : entry.MovementType == "StocktakeDelta" && entry.Quantity < 0 ? -entry.Quantity : 0m;
@@ -277,7 +277,7 @@ public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? searc
             var oldLines = db.StockMovementLines.Where(x => itemIds.Contains(x.ItemId))
                 .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
             var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-                g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+                g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                     ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
             foreach (var entry in requested)
             {
@@ -326,7 +326,7 @@ public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? searc
         var movements = db.StockMovementLines.AsNoTracking().Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = movements.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         return items.Select(x => new StocktakeItemRow(x.Id, x.Code, x.Name, x.UnitOfMeasure,
@@ -360,7 +360,7 @@ public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? searc
         var oldLines = db.StockMovementLines.Where(x => ids.Contains(x.ItemId))
             .Select(x => new { x.ItemId, x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
         var balances = oldLines.GroupBy(x => x.ItemId).ToDictionary(g => g.Key,
-            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+            g => g.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
                 ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m));
         var differences = requested.Select(x => new
@@ -407,7 +407,7 @@ public IReadOnlyList<StockMovementRegisterRow> GetMovementRegister(string? searc
         using var db = CreateContext();
         var lines = db.StockMovementLines.Where(x => x.ItemId == itemId)
             .Select(x => new { x.Quantity, Type = x.StockMovement!.MovementType }).ToList();
-        return lines.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment"
+        return lines.Sum(x => x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease"
             ? x.Quantity : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
     }
 
