@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         LoadParties();
         LoadSuppliers();
         LoadInventory();
+        LoadStockRegister();
         LoadItemLedger();
         LoadSalesOrders();
         LoadPartyOrderHistory();
@@ -54,11 +55,78 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenCustomerReturns_Click(object sender, RoutedEventArgs e)
+    {
+        if (new CustomerReturnsWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+            LoadDashboard();
+        }
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;
         InventoryGrid.ItemsSource = _inventoryService.GetBalances(InventorySearchBox?.Text);
         StockLedgerGrid.ItemsSource = _inventoryService.GetLedgerRows();
+    }
+
+
+    private void LoadStockRegister()
+    {
+        if (StockRegisterGrid is null) return;
+        var type = (StockRegisterTypeFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+        try
+        {
+            StockRegisterGrid.ItemsSource = _inventoryService.GetMovementRegister(
+                StockRegisterSearchBox?.Text, type, StockRegisterFromDate?.SelectedDate,
+                StockRegisterToDate?.SelectedDate);
+        }
+        catch (InvalidOperationException ex)
+        {
+            StockRegisterGrid.ItemsSource = Array.Empty<StockMovementRegisterRow>();
+            MessageBox.Show(ex.Message, "Invalid stock register filters",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void StockRegisterSearch_TextChanged(object sender, TextChangedEventArgs e) => LoadStockRegister();
+    private void StockRegisterType_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadStockRegister();
+    private void RefreshStockRegister_Click(object sender, RoutedEventArgs e) => LoadStockRegister();
+
+    private void ClearStockRegisterDates_Click(object sender, RoutedEventArgs e)
+    {
+        StockRegisterFromDate.SelectedDate = null;
+        StockRegisterToDate.SelectedDate = null;
+        LoadStockRegister();
+    }
+
+    private void ExportStockRegister_Click(object sender, RoutedEventArgs e)
+    {
+        var type = (StockRegisterTypeFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+        IReadOnlyList<StockMovementRegisterRow> rows;
+        try
+        {
+            rows = _inventoryService.GetMovementRegister(StockRegisterSearchBox?.Text, type,
+                StockRegisterFromDate?.SelectedDate, StockRegisterToDate?.SelectedDate);
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(ex.Message, "Invalid stock register filters",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var csv = CsvExportService.ToCsv(
+            new[] { "Date", "Document No.", "Movement Type", "Item Code", "Item Name", "Unit", "Quantity", "Reference", "Notes" },
+            rows.Select(x => new[]
+            {
+                x.MovementDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                x.DocumentNumber, x.MovementType, x.ItemCode, x.ItemName, x.UnitOfMeasure,
+                x.Quantity.ToString("0.###", CultureInfo.InvariantCulture), x.Reference, x.Notes
+            }));
+        SaveCsv(csv, "UnitFlow360-Stock-Movement-Register");
     }
 
     private void LoadItemLedger()
@@ -93,6 +161,15 @@ public partial class MainWindow : Window
     {
         var editor = new StockMovementEditorWindow { Owner = this };
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
+    }
+
+    private void ManageQuarantine_Click(object sender, RoutedEventArgs e)
+    {
+        if (new QuarantineReleaseWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadInventory();
+            LoadItemLedger();
+        }
     }
 
     private void OpenStocktake_Click(object sender, RoutedEventArgs e)
