@@ -4,6 +4,7 @@ using System.IO;
 using System.Globalization;
 using System.Windows.Controls;
 using UnitFlow360.Core.Entities;
+using UnitFlow360.Infrastructure.Data;
 using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     private readonly SalesOrderService _salesOrderService = new();
     private readonly DispatchService _dispatchService = new();
     private readonly DashboardService _dashboardService = new();
+    private readonly DatabaseBackupService _databaseBackupService = new();
 
     public MainWindow()
     {
@@ -33,6 +35,30 @@ public partial class MainWindow : Window
         LoadPendingAgeing();
         LoadDashboard();
         LoadDispatches();
+    }
+
+    private void BackupDatabase_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Title = "Create UnitFlow360 database backup", Filter = "SQLite database backup (*.db)|*.db", DefaultExt = ".db", AddExtension = true,
+            FileName = "UnitFlow360-Backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".db" };
+        if (dialog.ShowDialog(this) != true) return;
+        try { var path = _databaseBackupService.CreateBackup(dialog.FileName); MessageBox.Show("Database backup created successfully.\n\n" + path, "UnitFlow360 Backup", MessageBoxButton.OK, MessageBoxImage.Information); }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "The database backup could not be created."); }
+    }
+
+    private void RestoreDatabase_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Select a UnitFlow360 database backup", Filter = "SQLite database backup (*.db)|*.db|All files (*.*)|*.*", CheckFileExists = true, Multiselect = false };
+        if (dialog.ShowDialog(this) != true) return;
+        if (MessageBox.Show("Restoring will replace current UnitFlow360 data. A safety backup is created automatically first.\n\nContinue?", "Confirm database restore", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { var result = _databaseBackupService.RestoreBackup(dialog.FileName); DatabaseBootstrapper.InitializeDatabase(); RefreshAllData(); MessageBox.Show("Database restored successfully. Previous data safety copy:\n" + result.SafetyBackupPath, "UnitFlow360 Restore", MessageBoxButton.OK, MessageBoxImage.Information); }
+        catch (Exception ex) { App.ShowRecoverableError(ex, "The database restore did not complete successfully."); }
+    }
+
+    private void RefreshAllData()
+    {
+        LoadItems(); LoadCategories(); LoadParties(); LoadSuppliers(); LoadInventory(); LoadStockRegister();
+        LoadItemLedger(); LoadSalesOrders(); LoadPartyOrderHistory(); LoadPendingAgeing(); LoadDashboard(); LoadDispatches();
     }
 
     private void OpenProcurement_Click(object sender, RoutedEventArgs e)
