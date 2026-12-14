@@ -47,7 +47,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b =>
         {
-            b.HasOne("UnitFlow360.Core.Entities.ProductionOrder", null).WithMany()
+            b.HasOne("UnitFlow360.Core.Entities.ProductionOrder", "ProductionOrder").WithMany()
                 .HasForeignKey("ProductionOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.HasOne("UnitFlow360.Core.Entities.StockMovement", null).WithMany()
                 .HasForeignKey("StockMovementId").OnDelete(DeleteBehavior.Restrict).IsRequired();
@@ -699,6 +699,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Navigation("StockMovement"); b.Navigation("Item");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b => b.Navigation("Lines"));
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b => b.Navigation("ProductionOrder"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierReturn", b => b.Navigation("Lines"));
