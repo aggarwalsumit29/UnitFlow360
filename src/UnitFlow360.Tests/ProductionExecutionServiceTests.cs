@@ -5,6 +5,42 @@ namespace UnitFlow360.Tests;
 
 public sealed class ProductionExecutionServiceTests
 {
+    [Theory]
+    [InlineData(10, 3, 7)]
+    [InlineData(5.5, 0.5, 5)]
+    [InlineData(0, 0, 0)]
+    public void Net_issued_quantity_subtracts_previous_material_returns(
+        decimal grossIssued, decimal returned, decimal expected)
+    {
+        Assert.Equal(expected, ProductionExecutionService.CalculateNetIssuedQuantity(grossIssued, returned));
+    }
+
+    [Fact]
+    public void Net_issued_quantity_rejects_returns_above_issued_quantity()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ProductionExecutionService.CalculateNetIssuedQuantity(5, 5.001m));
+    }
+
+    [Fact]
+    public void Production_close_out_requires_full_output_and_material_support()
+    {
+        ProductionExecutionService.ValidateProductionCloseOut(10, 10, 10);
+        Assert.Throws<InvalidOperationException>(() =>
+            ProductionExecutionService.ValidateProductionCloseOut(10, 9, 10));
+        Assert.Throws<InvalidOperationException>(() =>
+            ProductionExecutionService.ValidateProductionCloseOut(10, 10, 9.999m));
+    }
+
+    [Fact]
+    public void Production_close_out_rejects_invalid_quantities()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ProductionExecutionService.ValidateProductionCloseOut(0, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ProductionExecutionService.ValidateProductionCloseOut(10, -1, 10));
+    }
+
     [Fact]
     public void Maximum_producible_quantity_uses_limiting_component()
     {
