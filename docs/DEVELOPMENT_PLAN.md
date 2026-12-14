@@ -115,7 +115,23 @@
 
 **Acceptance:** BOM revisions are traceable, planned component requirements calculate correctly, and planning does not change stock until production execution is implemented and tested.
 
-## Milestone 7 — Returns, reports, and dashboard
+## Milestone 7 — Production execution foundation
+
+- [x] Release planned production orders.
+- [x] Post partial raw-material issues against BOM component lines.
+- [x] Validate issue quantities against remaining BOM requirements and available stock.
+- [x] Link each material issue to an auditable stock movement and production order.
+- [x] Post partial finished-goods receipts against issued material coverage.
+- [x] Validate receipts against planned output and material-supported output.
+- [x] Track production order status through Planned, Released, InProgress and Completed.
+- [x] Production execution register and linked documents.
+- [ ] Automatic material reservation at release and reservation release on cancellation.
+- [ ] Scrap/by-product handling, rework and component returns.
+- [ ] Multi-level BOM, routing, work centres and capacity scheduling.
+
+**Acceptance:** Material issue and finished-goods receipt post stock movements atomically with production execution records, while preventing over-issue and unsupported finished-goods receipts.
+
+## Milestone 8 — Returns, reports, and dashboard
 
 - Sales returns and inspection disposition.
 - Inventory and stock-ledger reports.
@@ -130,7 +146,7 @@
 
 **Acceptance:** report totals reconcile with source transactions and exported documents.
 
-## Milestone 8 — Hardening and release
+## Milestone 9 — Hardening and release
 
 - Backup/restore testing.
 - Migration and recovery testing.
