@@ -169,6 +169,50 @@
         </DataGrid>
     </Grid>
 </TabItem>
+            <TabItem Header="Stock Register" Padding="18,8">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="Stock Movement Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
+                        <TextBlock Text="Search every posted stock transaction by item, document, reference, movement type and date." Foreground="#667788" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,12" VerticalAlignment="Center">
+                        <TextBox x:Name="StockRegisterSearchBox" Width="230" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search document, item code/name, reference or notes" TextChanged="StockRegisterSearch_TextChanged" Margin="0,0,8,6"/>
+                        <ComboBox x:Name="StockRegisterTypeFilter" Width="155" Height="34" Padding="6" SelectionChanged="StockRegisterType_SelectionChanged" Margin="0,0,8,6">
+                            <ComboBoxItem Content="All" IsSelected="True"/>
+                            <ComboBoxItem Content="Opening"/>
+                            <ComboBoxItem Content="Receipt"/>
+                            <ComboBoxItem Content="Issue"/>
+                            <ComboBoxItem Content="Adjustment"/>
+                            <ComboBoxItem Content="AdjustmentOut"/>
+                            <ComboBoxItem Content="Quarantine"/>
+                            <ComboBoxItem Content="QuarantineRelease"/>
+                        </ComboBox>
+                        <DatePicker x:Name="StockRegisterFromDate" Width="140" Height="34" Margin="0,0,8,6"/>
+                        <DatePicker x:Name="StockRegisterToDate" Width="140" Height="34" Margin="0,0,8,6"/>
+                        <Button Content="Apply Filters" Click="RefreshStockRegister_Click" Padding="14,7" Margin="0,0,8,6"/>
+                        <Button Content="Clear Dates" Click="ClearStockRegisterDates_Click" Padding="14,7" Margin="0,0,8,6"/>
+                        <Button Content="Export CSV" Click="ExportStockRegister_Click" Padding="14,7" Margin="0,0,8,6"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="StockRegisterGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="34">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding MovementDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
+                            <DataGridTextColumn Header="Document No." Binding="{Binding DocumentNumber}" Width="155"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding MovementType}" Width="135"/>
+                            <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" Width="120"/>
+                            <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" Width="2*"/>
+                            <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" Width="75"/>
+                            <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, StringFormat=N3}" Width="100"/>
+                            <DataGridTextColumn Header="Reference" Binding="{Binding Reference}" Width="150"/>
+                            <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="Item Ledger" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
