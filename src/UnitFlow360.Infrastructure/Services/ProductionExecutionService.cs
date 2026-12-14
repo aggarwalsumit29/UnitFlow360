@@ -13,6 +13,7 @@ public sealed record ProductionIssueComponentRow(int ItemId, string ItemCode, st
 public sealed record ProductionExecutionDocumentRow(string DocumentNumber, string DocumentType,
     DateTime DocumentDate, string OrderNumber, string FinishedItemName, decimal TotalQuantity, string Notes);
 public sealed record ProductionIssueInput(int ItemId, decimal Quantity);
+public sealed record ProductionMaterialReturnInput(int ItemId, decimal Quantity);
 
 /// <summary>
 /// Posts production material issues and finished-goods receipts atomically with their stock movements.
@@ -227,7 +228,7 @@ public sealed class ProductionExecutionService
         return document.DocumentNumber;
     }
 
-    public string ReturnUnusedMaterials(string orderNumber, IEnumerable<ProductionIssueInput> inputs,
+    public string ReturnUnusedMaterials(string orderNumber, IEnumerable<ProductionMaterialReturnInput> inputs,
         DateTime returnDate, string? notes = null)
     {
         ArgumentNullException.ThrowIfNull(inputs);
