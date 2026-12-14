@@ -55,6 +55,8 @@ See [Architecture](docs/ARCHITECTURE.md) and [Development Plan](docs/DEVELOPMENT
 ## Data and privacy
 
 Do not commit real customer/supplier records, production databases, backups, credentials, API keys, or other confidential business information. This repository is public.
+See [Release 1.0 Candidate Notes](docs/RELEASE-1.0-CANDIDATE-NOTES.md) for included scope, validation evidence and remaining workstation acceptance.
+
 ## Windows package and business data
 
 The self-contained Windows x64 ZIP includes the application and optional per-user install helpers.
