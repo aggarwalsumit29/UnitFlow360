@@ -68,6 +68,13 @@ public partial class MainWindow : Window
         new ReplenishmentPlanningWindow { Owner = this }.ShowDialog();
     }
 
+    private void OpenProductionPlanning_Click(object sender, RoutedEventArgs e)
+    {
+        new ProductionPlanningWindow { Owner = this }.ShowDialog();
+        LoadInventory();
+        LoadDashboard();
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;
