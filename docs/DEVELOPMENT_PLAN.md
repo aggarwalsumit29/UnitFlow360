@@ -42,6 +42,7 @@
 - [x] Prevent stock issues and downward adjustments from creating negative on-hand balances.
 - [x] On-hand, reserved, and available quantities (confirmed customer orders reserve stock; dispatch release remains pending).
 - [x] Reorder and low-stock indicators.
+- [x] Read-only replenishment planning using available stock, reservations and outstanding purchase orders.
 
 **Acceptance:** every stock change is traceable and ledger balances reconcile with current stock.
 
@@ -53,7 +54,7 @@
 - [x] Confirmed purchase orders with supplier and item snapshots.
 - [x] Partial goods receipts with accepted/rejected quantities.
 - [x] Accepted goods post stock receipts in the same database transaction as the GRN.
-- [ ] Supplier returns and replacement tracking.
+- [x] Supplier returns against posted GRNs, stock return movements, replacement tracking and credit-settlement status (Batch 20; accounting settlement excluded).
 - [x] Purchase history, pending quantities, and purchase order CSV export.
 - [x] Goods receipt register and CSV export.
 - [x] Procurement dashboard: open and overdue purchase orders, pending quantity/value, current-month order value and accepted/rejected receipts.
@@ -99,7 +100,22 @@
 
 **Acceptance:** one dispatch can fulfil multiple orders, and one order can be fulfilled by multiple dispatches without losing traceability or miscalculating pending quantities.
 
-## Milestone 6 — Returns, reports, and dashboard
+## Milestone 6 — Production planning foundation
+
+- [x] Bill of Materials master with finished item and component snapshots.
+- [x] BOM revisions, draft/active/superseded status and effective dates.
+- [x] Component quantity-per-unit and scrap percentage.
+- [x] Material requirement calculation for planned finished quantities.
+- [x] Compare material requirements with on-hand stock less confirmed customer-order reservations.
+- [x] Planned production orders with BOM revision snapshots and sequential document numbers.
+- [x] Cancel planned production orders.
+- [ ] Raw material reservation and issue against released production orders.
+- [ ] Finished goods receipt and production close-out.
+- [ ] Multi-level BOM explosion, routing, capacity and work-centre scheduling.
+
+**Acceptance:** BOM revisions are traceable, planned component requirements calculate correctly, and planning does not change stock until production execution is implemented and tested.
+
+## Milestone 7 — Returns, reports, and dashboard
 
 - Sales returns and inspection disposition.
 - Inventory and stock-ledger reports.
@@ -114,7 +130,7 @@
 
 **Acceptance:** report totals reconcile with source transactions and exported documents.
 
-## Milestone 7 — Hardening and release
+## Milestone 8 — Hardening and release
 
 - Backup/restore testing.
 - Migration and recovery testing.
