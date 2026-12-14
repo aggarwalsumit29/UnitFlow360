@@ -8,6 +8,10 @@ using UnitFlow360.Infrastructure.Services;
 
 namespace UnitFlow360.App;
 
+internal sealed record DashboardTopCustomerRow(string Customer, int Orders, decimal NetOrderValue, decimal OutstandingQuantity);
+internal sealed record DashboardTopSupplierRow(string Supplier, int PurchaseOrders, decimal RecordedPurchaseValue, decimal PendingQuantity);
+internal sealed record DashboardMonthlyTrendRow(string Month, int Orders, decimal CustomerOrderValue, int PurchaseOrders, decimal PurchaseOrderValue, int Dispatches, decimal DispatchedQuantity);
+
 public partial class MainWindow : Window
 {
     private readonly ItemMasterService _service = new();
@@ -26,13 +30,23 @@ public partial class MainWindow : Window
         LoadParties();
         LoadSuppliers();
         LoadInventory();
-        LoadStockRegister();
         LoadItemLedger();
         LoadSalesOrders();
         LoadPartyOrderHistory();
         LoadPendingAgeing();
         LoadDashboard();
         LoadDispatches();
+    }
+
+    private void OpenPacking_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PackingWindow { Owner = this }.ShowDialog() == true)
+        {
+            LoadSalesOrders();
+            LoadDispatches();
+            LoadInventory();
+            LoadDashboard();
+        }
     }
 
     private void OpenProcurement_Click(object sender, RoutedEventArgs e)
@@ -44,14 +58,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenCustomerReturns_Click(object sender, RoutedEventArgs e)
+    private void OpenReports_Click(object sender, RoutedEventArgs e)
     {
-        if (new CustomerReturnsWindow { Owner = this }.ShowDialog() == true)
-        {
-            LoadInventory();
-            LoadItemLedger();
-            LoadDashboard();
-        }
+        new ReportsCentreWindow { Owner = this }.ShowDialog();
+    }
+
+    private void OpenReplenishment_Click(object sender, RoutedEventArgs e)
+    {
+        new ReplenishmentPlanningWindow { Owner = this }.ShowDialog();
+    }
+
+    private void OpenProductionPlanning_Click(object sender, RoutedEventArgs e)
+    {
+        new ProductionPlanningWindow { Owner = this }.ShowDialog();
+        LoadInventory();
+        LoadDashboard();
+    }
+
+    private void OpenProductionExecution_Click(object sender, RoutedEventArgs e)
+    {
+        new ProductionExecutionWindow { Owner = this }.ShowDialog();
+        LoadInventory();
+        LoadItemLedger();
+        LoadDashboard();
     }
 
     private void LoadInventory()
@@ -59,63 +88,6 @@ public partial class MainWindow : Window
         if (InventoryGrid is null) return;
         InventoryGrid.ItemsSource = _inventoryService.GetBalances(InventorySearchBox?.Text);
         StockLedgerGrid.ItemsSource = _inventoryService.GetLedgerRows();
-    }
-
-
-    private void LoadStockRegister()
-    {
-        if (StockRegisterGrid is null) return;
-        var type = (StockRegisterTypeFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
-        try
-        {
-            StockRegisterGrid.ItemsSource = _inventoryService.GetMovementRegister(
-                StockRegisterSearchBox?.Text, type, StockRegisterFromDate?.SelectedDate,
-                StockRegisterToDate?.SelectedDate);
-        }
-        catch (InvalidOperationException ex)
-        {
-            StockRegisterGrid.ItemsSource = Array.Empty<StockMovementRegisterRow>();
-            MessageBox.Show(ex.Message, "Invalid stock register filters",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-    }
-
-    private void StockRegisterSearch_TextChanged(object sender, TextChangedEventArgs e) => LoadStockRegister();
-    private void StockRegisterType_SelectionChanged(object sender, SelectionChangedEventArgs e) => LoadStockRegister();
-    private void RefreshStockRegister_Click(object sender, RoutedEventArgs e) => LoadStockRegister();
-
-    private void ClearStockRegisterDates_Click(object sender, RoutedEventArgs e)
-    {
-        StockRegisterFromDate.SelectedDate = null;
-        StockRegisterToDate.SelectedDate = null;
-        LoadStockRegister();
-    }
-
-    private void ExportStockRegister_Click(object sender, RoutedEventArgs e)
-    {
-        var type = (StockRegisterTypeFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
-        IReadOnlyList<StockMovementRegisterRow> rows;
-        try
-        {
-            rows = _inventoryService.GetMovementRegister(StockRegisterSearchBox?.Text, type,
-                StockRegisterFromDate?.SelectedDate, StockRegisterToDate?.SelectedDate);
-        }
-        catch (InvalidOperationException ex)
-        {
-            MessageBox.Show(ex.Message, "Invalid stock register filters",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var csv = CsvExportService.ToCsv(
-            new[] { "Date", "Document No.", "Movement Type", "Item Code", "Item Name", "Unit", "Quantity", "Reference", "Notes" },
-            rows.Select(x => new[]
-            {
-                x.MovementDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                x.DocumentNumber, x.MovementType, x.ItemCode, x.ItemName, x.UnitOfMeasure,
-                x.Quantity.ToString("0.###", CultureInfo.InvariantCulture), x.Reference, x.Notes
-            }));
-        SaveCsv(csv, "UnitFlow360-Stock-Movement-Register");
     }
 
     private void LoadItemLedger()
@@ -152,12 +124,14 @@ public partial class MainWindow : Window
         if (editor.ShowDialog() == true) { LoadInventory(); LoadItemLedger(); }
     }
 
-    private void ManageQuarantine_Click(object sender, RoutedEventArgs e)
+    private void OpenStocktake_Click(object sender, RoutedEventArgs e)
     {
-        if (new QuarantineReleaseWindow { Owner = this }.ShowDialog() == true)
+        var window = new StocktakeWindow { Owner = this };
+        if (window.ShowDialog() == true)
         {
             LoadInventory();
             LoadItemLedger();
+            LoadDashboard();
         }
     }
 
@@ -400,6 +374,46 @@ public partial class MainWindow : Window
         DashMonthlyDispatchLines.Text = m.DispatchLinesThisMonth.ToString("N0", CultureInfo.InvariantCulture);
         DashboardPendingOrdersGrid.ItemsSource = overview.PendingOrders;
         DashboardPartyAgeingGrid.ItemsSource = overview.PartyAgeing;
+
+        try
+        {
+            var sales = _salesOrderService.GetOrderSummaries();
+            var pending = _salesOrderService.GetPendingOrdersAtLeastDaysOld(0);
+            var customers = sales.GroupBy(x => new { x.PartyCode, x.PartyName })
+                .Select(g => new DashboardTopCustomerRow(g.Key.PartyName, g.Count(), g.Sum(x => x.NetAmount),
+                    pending.Where(p => p.PartyCode == g.Key.PartyCode).Sum(p => p.PendingQuantity)))
+                .OrderByDescending(x => x.NetOrderValue).ThenBy(x => x.Customer).Take(5).ToList();
+            DashboardTopCustomersGrid.ItemsSource = customers;
+
+            var procurement = new ProcurementService();
+            var purchases = procurement.GetPurchaseOrders();
+            var suppliers = purchases.GroupBy(x => new { x.SupplierCode, x.SupplierName })
+                .Select(g => new DashboardTopSupplierRow(g.Key.SupplierName, g.Count(), g.Sum(x => x.OrderedLinesValue), g.Sum(x => x.PendingQuantity)))
+                .OrderByDescending(x => x.RecordedPurchaseValue).ThenBy(x => x.Supplier).Take(5).ToList();
+            DashboardTopSuppliersGrid.ItemsSource = suppliers;
+
+            var dispatches = _dispatchService.GetRegister();
+            var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var months = Enumerable.Range(0, 6).Select(offset => currentMonth.AddMonths(offset - 5)).ToList();
+            var trends = months.Select(month => new DashboardMonthlyTrendRow(month.ToString("MMM yyyy", CultureInfo.InvariantCulture),
+                sales.Count(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month),
+                sales.Where(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month).Sum(x => x.NetAmount),
+                purchases.Count(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month),
+                purchases.Where(x => x.OrderDate.Year == month.Year && x.OrderDate.Month == month.Month).Sum(x => x.OrderedLinesValue),
+                dispatches.Count(x => x.DispatchDate.Year == month.Year && x.DispatchDate.Month == month.Month),
+                dispatches.Where(x => x.DispatchDate.Year == month.Year && x.DispatchDate.Month == month.Month).Sum(x => x.TotalQuantity)))
+                .ToList();
+            DashboardMonthlyTrendGrid.ItemsSource = trends;
+            var thisMonth = trends.LastOrDefault();
+            var previousMonth = trends.Count > 1 ? trends[^2] : null;
+            DashboardTrendSummaryText.Text = thisMonth is null ? "No monthly activity recorded."
+                : previousMonth is null ? $"Current month: {thisMonth.Orders} orders; recorded order value {thisMonth.CustomerOrderValue:N2}."
+                : $"Current month to date: {thisMonth.Orders} orders / {thisMonth.CustomerOrderValue:N2} order value; previous month: {previousMonth.Orders} orders / {previousMonth.CustomerOrderValue:N2}.";
+        }
+        catch (Exception ex)
+        {
+            DashboardTrendSummaryText.Text = "Management analytics could not be refreshed: " + ex.Message;
+        }
     }
 
     private void RefreshDashboard_Click(object sender, RoutedEventArgs e)
@@ -448,6 +462,49 @@ public partial class MainWindow : Window
             LoadInventory();
             LoadSalesOrders();
             LoadItemLedger();
+        }
+    }
+
+    private void TrackDispatchDelivery_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to update its delivery status.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var window = new DispatchDeliveryWindow(_dispatchService, selected.DispatchNumber) { Owner = this };
+            window.ShowDialog();
+            LoadDispatches();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open delivery tracking",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void PrintDispatchChallan_Click(object sender, RoutedEventArgs e)
+    {
+        if (DispatchGrid.SelectedItem is not DispatchRegisterRow selected)
+        {
+            MessageBox.Show("Select a dispatch document to preview its challan.", "UnitFlow360",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var data = _dispatchService.GetChallan(selected.DispatchNumber);
+            new DispatchChallanWindow(data) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Unable to open dispatch challan",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

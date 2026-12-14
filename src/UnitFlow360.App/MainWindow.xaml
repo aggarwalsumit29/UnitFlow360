@@ -17,7 +17,7 @@
                     <TextBlock Text="UnitFlow360" Foreground="White" FontSize="25" FontWeight="SemiBold"/>
                     <TextBlock Text="Manufacturing &amp; Business Management" Foreground="#D7E3EE" FontSize="12" Margin="0,3,0,0"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="MASTER MANAGEMENT" Foreground="#D7E3EE" VerticalAlignment="Center" FontSize="12" Margin="0,0,14,0"/><Button Content="Customer Returns" Click="OpenCustomerReturns_Click" Padding="14,8" Margin="0,0,8,0" Background="#D7E3EE" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Procurement" Click="OpenProcurement_Click" Padding="14,8" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/></StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="MASTER MANAGEMENT" Foreground="#D7E3EE" VerticalAlignment="Center" FontSize="12" Margin="0,0,14,0"/><Button Content="Reports" Click="OpenReports_Click" Padding="14,8" Margin="0,0,8,0" Background="#D7EAF2" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Replenishment" Click="OpenReplenishment_Click" Padding="14,8" Margin="0,0,8,0" Background="#E7F2EA" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Production" Click="OpenProductionPlanning_Click" Padding="14,8" Margin="0,0,8,0" Background="#FCE8D5" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Execution" Click="OpenProductionExecution_Click" Padding="14,8" Margin="0,0,8,0" Background="#D8EAF7" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Packing" Click="OpenPacking_Click" Padding="14,8" Margin="0,0,8,0" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="Procurement" Click="OpenProcurement_Click" Padding="14,8" Background="#FFFFFF" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/></StackPanel>
             </DockPanel>
         </Border>
 
@@ -73,6 +73,23 @@
                                 </DataGrid>
                             </StackPanel>
                         </Grid>
+
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="Top 5 Customers by Recorded Order Value" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardTopCustomersGrid" Height="190" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Top 5 Suppliers by Recorded Purchase Value" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="DashboardTopSuppliersGrid" Height="190" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Margin="0,18,0,0">
+                            <TextBlock Text="Monthly Business Activity — Last 6 Months" FontSize="17" FontWeight="SemiBold" Foreground="#17324D" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="DashboardTrendSummaryText" Foreground="#667788" Margin="0,0,0,8"/>
+                            <DataGrid x:Name="DashboardMonthlyTrendGrid" Height="220" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -135,7 +152,8 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel><TextBlock Text="Inventory Overview" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/><TextBlock Text="Compare physical stock with quantities reserved for confirmed customer orders and see what remains available." Foreground="#667788" Margin="0,4,0,0"/></StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="Quarantine &amp; Release" Click="ManageQuarantine_Click" Padding="16,9" Margin="0,0,8,0" Background="#D7E3EE" Foreground="#17324D" BorderThickness="0" FontWeight="SemiBold"/><Button Content="＋ Record Stock Movement" Click="NewStockMovement_Click" Padding="18,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/></StackPanel>
+            <Button DockPanel.Dock="Right" Content="＋ Record Stock Movement" Click="NewStockMovement_Click" Padding="18,9" Background="#176B87" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+            <Button DockPanel.Dock="Right" Content="Physical Stocktake" Click="OpenStocktake_Click" Padding="16,9" Margin="0,0,8,0"/>
         </DockPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,10">
             <TextBox x:Name="InventorySearchBox" Width="360" Height="34" Padding="8" VerticalContentAlignment="Center" HorizontalAlignment="Left" ToolTip="Search item code or name" TextChanged="InventorySearch_TextChanged"/>
@@ -169,50 +187,6 @@
         </DataGrid>
     </Grid>
 </TabItem>
-            <TabItem Header="Stock Register" Padding="18,8">
-                <Grid Margin="16">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="Stock Movement Register" FontSize="23" FontWeight="SemiBold" Foreground="#17324D"/>
-                        <TextBlock Text="Search every posted stock transaction by item, document, reference, movement type and date." Foreground="#667788" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <WrapPanel Grid.Row="1" Margin="0,0,0,12" VerticalAlignment="Center">
-                        <TextBox x:Name="StockRegisterSearchBox" Width="230" Height="34" Padding="8" VerticalContentAlignment="Center" ToolTip="Search document, item code/name, reference or notes" TextChanged="StockRegisterSearch_TextChanged" Margin="0,0,8,6"/>
-                        <ComboBox x:Name="StockRegisterTypeFilter" Width="155" Height="34" Padding="6" SelectionChanged="StockRegisterType_SelectionChanged" Margin="0,0,8,6">
-                            <ComboBoxItem Content="All" IsSelected="True"/>
-                            <ComboBoxItem Content="Opening"/>
-                            <ComboBoxItem Content="Receipt"/>
-                            <ComboBoxItem Content="Issue"/>
-                            <ComboBoxItem Content="Adjustment"/>
-                            <ComboBoxItem Content="AdjustmentOut"/>
-                            <ComboBoxItem Content="Quarantine"/>
-                            <ComboBoxItem Content="QuarantineRelease"/>
-                        </ComboBox>
-                        <DatePicker x:Name="StockRegisterFromDate" Width="140" Height="34" Margin="0,0,8,6"/>
-                        <DatePicker x:Name="StockRegisterToDate" Width="140" Height="34" Margin="0,0,8,6"/>
-                        <Button Content="Apply Filters" Click="RefreshStockRegister_Click" Padding="14,7" Margin="0,0,8,6"/>
-                        <Button Content="Clear Dates" Click="ClearStockRegisterDates_Click" Padding="14,7" Margin="0,0,8,6"/>
-                        <Button Content="Export CSV" Click="ExportStockRegister_Click" Padding="14,7" Margin="0,0,8,6"/>
-                    </WrapPanel>
-                    <DataGrid x:Name="StockRegisterGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="White" BorderBrush="#DCE4EC" RowHeight="34">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Date" Binding="{Binding MovementDate, StringFormat=dd-MMM-yyyy}" Width="110"/>
-                            <DataGridTextColumn Header="Document No." Binding="{Binding DocumentNumber}" Width="155"/>
-                            <DataGridTextColumn Header="Type" Binding="{Binding MovementType}" Width="135"/>
-                            <DataGridTextColumn Header="Item Code" Binding="{Binding ItemCode}" Width="120"/>
-                            <DataGridTextColumn Header="Item Name" Binding="{Binding ItemName}" Width="2*"/>
-                            <DataGridTextColumn Header="Unit" Binding="{Binding UnitOfMeasure}" Width="75"/>
-                            <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, StringFormat=N3}" Width="100"/>
-                            <DataGridTextColumn Header="Reference" Binding="{Binding Reference}" Width="150"/>
-                            <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="2*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
             <TabItem Header="Item Ledger" Padding="18,8">
                 <Grid Margin="16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -410,6 +384,8 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="＋ New Dispatch" Click="NewDispatch_Click" Padding="16,8" Margin="0,0,8,0" Background="#176B87" Foreground="White" BorderThickness="0"/>
                             <Button Content="Refresh" Click="RefreshDispatches_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Track Delivery" Click="TrackDispatchDelivery_Click" Padding="14,8" Margin="0,0,8,0"/>
+                            <Button Content="Print Challan" Click="PrintDispatchChallan_Click" Padding="14,8" Margin="0,0,8,0"/>
                             <Button Content="Export CSV" Click="ExportDispatches_Click" Padding="14,8"/>
                         </StackPanel>
                     </DockPanel>

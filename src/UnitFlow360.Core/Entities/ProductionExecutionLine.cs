@@ -1,0 +1,13 @@
+namespace UnitFlow360.Core.Entities;
+
+public sealed class ProductionExecutionLine
+{
+    public int Id { get; set; }
+    public int ProductionExecutionDocumentId { get; set; }
+    public ProductionExecutionDocument? ProductionExecutionDocument { get; set; }
+    public int ItemId { get; set; }
+    public string ItemCodeSnapshot { get; set; } = string.Empty;
+    public string ItemNameSnapshot { get; set; } = string.Empty;
+    public string UnitOfMeasureSnapshot { get; set; } = "Nos";
+    public decimal Quantity { get; set; }
+}
