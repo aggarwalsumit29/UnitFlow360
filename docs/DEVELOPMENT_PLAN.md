@@ -100,7 +100,22 @@
 
 **Acceptance:** one dispatch can fulfil multiple orders, and one order can be fulfilled by multiple dispatches without losing traceability or miscalculating pending quantities.
 
-## Milestone 6 — Returns, reports, and dashboard
+## Milestone 6 — Production planning foundation
+
+- [x] Bill of Materials master with finished item and component snapshots.
+- [x] BOM revisions, draft/active/superseded status and effective dates.
+- [x] Component quantity-per-unit and scrap percentage.
+- [x] Material requirement calculation for planned finished quantities.
+- [x] Compare material requirements with on-hand stock less confirmed customer-order reservations.
+- [x] Planned production orders with BOM revision snapshots and sequential document numbers.
+- [x] Cancel planned production orders.
+- [ ] Raw material reservation and issue against released production orders.
+- [ ] Finished goods receipt and production close-out.
+- [ ] Multi-level BOM explosion, routing, capacity and work-centre scheduling.
+
+**Acceptance:** BOM revisions are traceable, planned component requirements calculate correctly, and planning does not change stock until production execution is implemented and tested.
+
+## Milestone 7 — Returns, reports, and dashboard
 
 - Sales returns and inspection disposition.
 - Inventory and stock-ledger reports.
@@ -115,7 +130,7 @@
 
 **Acceptance:** report totals reconcile with source transactions and exported documents.
 
-## Milestone 7 — Hardening and release
+## Milestone 8 — Hardening and release
 
 - Backup/restore testing.
 - Migration and recovery testing.
