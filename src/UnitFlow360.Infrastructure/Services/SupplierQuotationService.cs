@@ -13,6 +13,7 @@ public sealed record PartyReturnableLine(int DispatchLineId, string DispatchNumb
     string ItemCode, string ItemName, string Unit, decimal Dispatched, decimal Returned, decimal Pending);
 public sealed record PartyReturnRegisterRow(string ReturnNumber, DateTime ReturnDate, string PartyName,
     string? Reference, int LineCount, decimal TotalQuantity);
+public sealed record PartyReturnDispositionSummaryRow(string Disposition, int LineCount, decimal TotalQuantity);
 
 public sealed class SupplierQuotationService
 {
@@ -147,7 +148,7 @@ public sealed class PartyMaterialReturnService
         string? reference = null, string? notes = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var inputs = lines.ToList();
+        var inputs = lines.Select(x => x with { Disposition = x.Disposition?.Trim() ?? string.Empty }).ToList();
         if (inputs.Count == 0) throw new InvalidOperationException("Add at least one returned item.");
         if (inputs.Any(x => x.DispatchLineId <= 0 || x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity
             || !IsValidDisposition(x.Disposition)))
@@ -235,6 +236,22 @@ public sealed class PartyMaterialReturnService
         return query.OrderByDescending(x => x.ReturnDate).ThenByDescending(x => x.Id).ToList()
             .Select(x => new PartyReturnRegisterRow(x.ReturnNumber, x.ReturnDate, x.PartyNameSnapshot,
                 x.Reference, x.Lines.Count, x.Lines.Sum(y => y.Quantity))).ToList();
+    }
+
+    public IReadOnlyList<PartyReturnDispositionSummaryRow> GetDispositionSummary(DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+            throw new InvalidOperationException("The start date cannot be after the end date.");
+        using var db = _factory();
+        var query = db.PartyMaterialReturnLines.AsNoTracking()
+            .Include(x => x.PartyMaterialReturn).AsQueryable();
+        if (fromDate.HasValue)
+            query = query.Where(x => x.PartyMaterialReturn!.ReturnDate >= fromDate.Value.Date);
+        if (toDate.HasValue)
+            query = query.Where(x => x.PartyMaterialReturn!.ReturnDate < toDate.Value.Date.AddDays(1));
+        return query.ToList().GroupBy(x => x.Disposition)
+            .Select(g => new PartyReturnDispositionSummaryRow(g.Key, g.Count(), g.Sum(x => x.Quantity)))
+            .OrderBy(x => x.Disposition).ToList();
     }
 
     public static bool IsValidDisposition(string? disposition)
