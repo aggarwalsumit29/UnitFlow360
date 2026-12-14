@@ -20,6 +20,13 @@ public sealed record ProductionIssueInput(int ItemId, decimal Quantity);
 /// </summary>
 public sealed class ProductionExecutionService
 {
+    private readonly Func<UnitFlow360DbContext> _factory;
+
+    public ProductionExecutionService() : this(DatabaseBootstrapper.CreateDbContext) { }
+
+    public ProductionExecutionService(Func<UnitFlow360DbContext> factory)
+        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+
     public static decimal CalculateMaximumProducibleQuantity(decimal plannedQuantity,
         IEnumerable<(decimal IssuedQuantity, decimal QuantityPer, decimal ScrapPercent)> components)
     {
@@ -39,7 +46,7 @@ public sealed class ProductionExecutionService
 
     public IReadOnlyList<ProductionExecutionOrderRow> GetOrders()
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         var orders = db.ProductionOrders.AsNoTracking().OrderByDescending(x => x.PlannedStartDate)
             .ThenByDescending(x => x.Id).ToList();
         var ids = orders.Select(x => x.Id).ToList();
@@ -59,7 +66,7 @@ public sealed class ProductionExecutionService
 
     public void ReleaseOrder(string orderNumber)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         using var tx = db.Database.BeginTransaction();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
@@ -77,7 +84,7 @@ public sealed class ProductionExecutionService
 
     public IReadOnlyList<ProductionIssueComponentRow> GetIssueComponents(string orderNumber)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
         var bom = db.BillOfMaterials.AsNoTracking().Include(x => x.Lines)
@@ -96,7 +103,7 @@ public sealed class ProductionExecutionService
         if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("A component can appear only once in an issue document.");
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         using var tx = db.Database.BeginTransaction();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
@@ -175,7 +182,7 @@ public sealed class ProductionExecutionService
     {
         if (quantity <= 0 || decimal.Round(quantity, 3) != quantity)
             throw new InvalidOperationException("Finished quantity must be positive and have up to 3 decimal places.");
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         using var tx = db.Database.BeginTransaction();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
@@ -231,7 +238,7 @@ public sealed class ProductionExecutionService
         if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("A component can appear only once in a material return document.");
 
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         using var tx = db.Database.BeginTransaction();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
@@ -299,7 +306,7 @@ public sealed class ProductionExecutionService
 
     public void CloseOrder(string orderNumber, DateTime closeDate, string? closeOutNotes = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         using var tx = db.Database.BeginTransaction();
         var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
             ?? throw new InvalidOperationException("Production order was not found.");
@@ -331,7 +338,7 @@ public sealed class ProductionExecutionService
 
     public IReadOnlyList<ProductionExecutionDocumentRow> GetExecutionRegister(string? orderNumber = null)
     {
-        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var db = _factory();
         var query = db.ProductionExecutionDocuments.AsNoTracking().Include(x => x.Lines)
             .Include(x => x.ProductionOrder).AsQueryable();
         if (!string.IsNullOrWhiteSpace(orderNumber))
