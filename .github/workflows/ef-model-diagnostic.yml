@@ -1,4 +1,4 @@
-name: Production execution Windows validation
+name: UnitFlow360 Release 1.0 Windows validation
 
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
       - name: Upload Windows test package
         uses: actions/upload-artifact@v4
         with:
-          name: UnitFlow360-Windows-x64-Batch-22
+          name: UnitFlow360-Windows-x64-Release-1.0-Candidate
           path: artifacts/UnitFlow360-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
