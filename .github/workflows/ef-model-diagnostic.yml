@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - development/production-execution-batch-22
+      - integration/release-1.0-final
 
 permissions:
   contents: read
