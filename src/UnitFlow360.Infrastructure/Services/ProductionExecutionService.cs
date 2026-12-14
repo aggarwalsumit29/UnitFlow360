@@ -316,7 +316,7 @@ public sealed class ProductionExecutionService
     {
         var prefix = $"{prefixCode}-{date:yyyy}-";
         var last = db.ProductionExecutionDocuments.Where(x => x.DocumentNumber.StartsWith(prefix))
-            .Select(x => x.DocumentNumber).OrderByDescending(x => x.DocumentNumber).FirstOrDefault();
+            .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
         var next = 1;
         if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) next = parsed + 1;
         return prefix + next.ToString("D6");
