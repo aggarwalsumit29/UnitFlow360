@@ -1,0 +1,31 @@
+name: Diagnose EF model snapshot
+
+on:
+  push:
+    branches:
+      - development/production-execution-batch-22
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install EF tooling
+        run: dotnet tool install --global dotnet-ef --version 10.0.0
+      - name: Restore infrastructure
+        run: dotnet restore src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj
+      - name: Generate model diff migration
+        run: dotnet ef migrations add DiagnoseModelSnapshotDiff --project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --startup-project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --output-dir Migrations
+      - name: Print generated migration
+        shell: bash
+        run: |
+          for f in src/UnitFlow360.Infrastructure/Migrations/*DiagnoseModelSnapshotDiff*.cs; do
+            echo "===== $f ====="
+            cat "$f"
+          done
