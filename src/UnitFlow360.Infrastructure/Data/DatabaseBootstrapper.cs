@@ -24,7 +24,7 @@ public static class DatabaseBootstrapper
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
         var options = new DbContextOptionsBuilder<UnitFlow360DbContext>()
-            .UseSqlite($"Data Source={fullPath};Foreign Keys=True")
+            .UseSqlite($"Data Source={fullPath};Foreign Keys=True;Pooling=False")
             .Options;
         return new UnitFlow360DbContext(options);
     }
