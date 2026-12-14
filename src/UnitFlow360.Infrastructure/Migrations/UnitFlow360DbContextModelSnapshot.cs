@@ -15,6 +15,83 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
         modelBuilder.HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<DateTime>("EffectiveFrom").HasColumnType("TEXT");
+            b.Property<DateTime?>("EffectiveTo").HasColumnType("TEXT");
+            b.Property<int>("FinishedItemId").HasColumnType("INTEGER");
+            b.Property<string>("FinishedItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("FinishedItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("RevisionCode").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("FinishedItemId", "RevisionCode").IsUnique();
+            b.HasIndex("FinishedItemId", "Status");
+            b.ToTable("BillOfMaterials");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterialLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("BillOfMaterialId").HasColumnType("INTEGER");
+            b.Property<int>("ComponentItemId").HasColumnType("INTEGER");
+            b.Property<string>("ComponentItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ComponentItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("QuantityPer").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<decimal>("ScrapPercent").HasPrecision(5, 2).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(500).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("BillOfMaterialId");
+            b.HasIndex("ComponentItemId");
+            b.ToTable("BillOfMaterialLines");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionOrder", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<string>("OrderNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<int>("FinishedItemId").HasColumnType("INTEGER");
+            b.Property<int>("BillOfMaterialId").HasColumnType("INTEGER");
+            b.Property<string>("FinishedItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("FinishedItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("BomRevisionSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("PlannedQuantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.Property<DateTime>("PlannedStartDate").HasColumnType("TEXT");
+            b.Property<DateTime?>("RequiredByDate").HasColumnType("TEXT");
+            b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("OrderNumber").IsUnique();
+            b.HasIndex("FinishedItemId");
+            b.HasIndex("BillOfMaterialId");
+            b.HasIndex("Status", "PlannedStartDate");
+            b.ToTable("ProductionOrders");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("FinishedItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterialLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.BillOfMaterial", "BillOfMaterial").WithMany("Lines")
+                .HasForeignKey("BillOfMaterialId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ComponentItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("BillOfMaterial");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionOrder", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.BillOfMaterial", null).WithMany()
+                .HasForeignKey("BillOfMaterialId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("FinishedItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
         modelBuilder.Entity("UnitFlow360.Core.Entities.PriceListEntry", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -575,6 +652,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
                 .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             b.Navigation("StockMovement"); b.Navigation("Item");
         });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierReturn", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierQuotation", b => b.Navigation("Lines"));
