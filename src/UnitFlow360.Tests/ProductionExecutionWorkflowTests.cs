@@ -114,7 +114,7 @@ public sealed class ProductionExecutionWorkflowTests
         service.ReceiveFinishedGoods(fixture.OrderNumber, 4m, new DateTime(2026, 12, 3));
 
         var returnNumber = service.ReturnUnusedMaterials(fixture.OrderNumber,
-            new[] { new ProductionIssueInput(fixture.RawItemId, 2m) }, new DateTime(2026, 12, 4));
+            new[] { new ProductionMaterialReturnInput(fixture.RawItemId, 2m) }, new DateTime(2026, 12, 4));
 
         Assert.StartsWith("MR-2026-", returnNumber);
         Assert.Equal(12m, GetRawOnHand(fixture));
