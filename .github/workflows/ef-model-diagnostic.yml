@@ -1,4 +1,4 @@
-name: Diagnose EF model snapshot
+name: Production execution Windows validation
 
 on:
   push:
@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  diagnose:
+  validate:
+    name: EF migration check, Windows build, tests and package
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -20,12 +21,33 @@ jobs:
         run: dotnet tool install --global dotnet-ef --version 10.0.0
       - name: Restore infrastructure
         run: dotnet restore src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj
-      - name: Generate model diff migration
+      - name: Verify EF model snapshot is current
         run: dotnet ef migrations add DiagnoseModelSnapshotDiff --project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --startup-project src/UnitFlow360.Infrastructure/UnitFlow360.Infrastructure.csproj --verbose --output-dir Migrations
-      - name: Print generated migration
-        shell: bash
+      - name: Verify diagnostic migration is empty
+        shell: pwsh
         run: |
-          for f in src/UnitFlow360.Infrastructure/Migrations/*DiagnoseModelSnapshotDiff*.cs; do
-            echo "===== $f ====="
-            cat "$f"
-          done
+          $migration = Get-ChildItem src/UnitFlow360.Infrastructure/Migrations/*DiagnoseModelSnapshotDiff.cs | Select-Object -First 1
+          if (-not $migration) { throw "EF diagnostic migration was not generated." }
+          $content = Get-Content $migration.FullName -Raw
+          if ($content -match 'migrationBuilder\.(Add|Drop|Alter|Create|Rename|Insert|Delete|Update)') {
+            throw "EF model snapshot differs from the current model. Inspect the generated diagnostic migration."
+          }
+          Write-Host "EF model snapshot is current; generated migration contains no schema operations."
+      - name: Restore solution
+        run: dotnet restore src/UnitFlow360.slnx
+      - name: Build solution
+        run: dotnet build src/UnitFlow360.slnx --configuration Release --no-restore
+      - name: Run all tests
+        run: dotnet test src/UnitFlow360.slnx --configuration Release --no-build
+      - name: Publish Windows x64 application
+        run: dotnet publish src/UnitFlow360.App/UnitFlow360.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/UnitFlow360-win-x64
+      - name: Package Windows build
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/UnitFlow360-win-x64/* -DestinationPath artifacts/UnitFlow360-Windows-x64.zip -Force
+      - name: Upload Windows test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnitFlow360-Windows-x64-Batch-22
+          path: artifacts/UnitFlow360-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
