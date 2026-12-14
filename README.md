@@ -22,6 +22,7 @@ UnitFlow360 is a Windows desktop application for managing day-to-day operations 
 8. Returns
 9. Reports & Analytics
 10. Administration & Security
+11. Manufacturing (BOM, production planning, material issue/return, finished-goods receipt and controlled close-out)
 
 ## Key workflow requirements
 
@@ -47,7 +48,7 @@ The solution will be organized into separate application, domain/core, infrastru
 
 ## Status
 
-**Planning / foundation stage.** Requirements and architecture are being translated into a working application in small, testable milestones.
+**Release 1.0 integration and validation in progress.** The approved release scope includes order management, inventory, procurement and manufacturing. The final integration branch is reconciling cumulative feature work with the current stable main branch; Windows CI, migration checks and full workflow acceptance are release gates. A successful feature-branch build is not, by itself, a final release.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Development Plan](docs/DEVELOPMENT_PLAN.md).
 
