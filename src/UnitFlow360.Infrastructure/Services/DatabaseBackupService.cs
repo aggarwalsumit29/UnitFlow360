@@ -139,7 +139,8 @@ public sealed class DatabaseBackupService
         {
             DataSource = path,
             Mode = SqliteOpenMode.ReadOnly,
-            ForeignKeys = true
+            ForeignKeys = true,
+            Pooling = false
         }.ToString();
         using var connection = new SqliteConnection(connectionString);
         connection.Open();
