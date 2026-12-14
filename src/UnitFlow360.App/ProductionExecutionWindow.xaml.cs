@@ -207,7 +207,7 @@ public partial class ProductionExecutionWindow : Window
         try
         {
             var number = _service.ReturnUnusedMaterials(order.OrderNumber,
-                _returnDraft.Select(x => new ProductionIssueInput(x.ItemId, x.Quantity)),
+                _returnDraft.Select(x => new ProductionMaterialReturnInput(x.ItemId, x.Quantity)),
                 ReturnDatePicker.SelectedDate ?? DateTime.Today);
             _returnDraft.Clear();
             RefreshOrders();
