@@ -114,12 +114,23 @@ Unless separately approved, defer cloud, multi-user/network deployment, accounti
 - Do not publish or call Release 1.0 complete until the acceptance criteria above pass.
 - Do not merge the final integration PR or publish a final release without the user's explicit approval.
 
-## Current verified development evidence (14 December 2026)
+## Current integration status (14 December 2026)
 
-- Candidate branch: `development/production-execution-batch-22`, head `a9463768`.
-- Candidate Windows CI run 49293362950 passed restore, build, EF snapshot diagnostic, 137 automated tests and Windows x64 ZIP packaging.
-- CI reported a NETSDK1236 single-file warning for Roslyn BuildHost configuration files; packaged runtime behaviour still requires Windows validation.
-- The candidate is 184 commits ahead and 10 commits behind current `main`; GitHub reports the PR as not mergeable. It must be reconciled on a clean integration branch.
-- Current main and candidate use different supplier-return entity/table models. These must be consolidated into one supported workflow and migration path.
-- Production material returns and controlled close-out are still required before the manufacturing scope is complete.
-- CI results do not prove backup/restore, offline operation or end-to-end Windows acceptance.
+- Clean integration branch: `integration/release-1.0-final`, created from current `main`; the stable `main` branch and the earlier candidate branch are preserved.
+- The cumulative candidate work has been ported in dependency order, while main-only customer-return, quarantine, stock-register and supplier-return functionality has been retained.
+- Supplier returns use the existing main-branch `SupplierMaterialReturn` / `SupplierMaterialReturnLine` schema and workflow. The duplicate candidate supplier-return schema was excluded.
+- Manufacturing now includes BOM, production planning, partial material issue, partial finished-goods receipt, unused material returns and controlled close-out. Returns are limited to net issued BOM quantities and cannot invalidate already-received output.
+- Quarantine releases are counted as usable inbound stock consistently in inventory, stocktake, replenishment and production availability calculations.
+- A SQLite backup/restore service and UI are included. Backups are integrity/foreign-key checked; restore creates a pre-restore safety copy and rolls back if migration fails.
+- The package workflow includes per-user Windows install/uninstall helpers. Uninstall deliberately preserves the database and backups.
+- Windows CI on integration revision `bdf25859` passed Release build, **147 tests**, Windows x64 publish and ZIP packaging. The EF snapshot diagnostic was empty and passed. This run preceded the newest backup/restore and clean-migration tests, so it is not the final validation of the current head.
+- A `NETSDK1236` publish warning remains for Roslyn BuildHost configuration files. The package can be generated, but runtime behaviour must be verified on Windows.
+
+## Remaining Release 1.0 acceptance gates
+
+- Re-run restore, build, full tests, EF snapshot check, self-contained Windows x64 publish and package on the latest integration commit.
+- Confirm clean-database migration and backup/restore tests pass on the latest commit.
+- Validate first launch, offline operation, install/uninstall, existing database upgrade and backup/restore on Windows 10/11.
+- Execute the complete real workflow: customer order -> stock check -> procurement or production -> packing -> dispatch -> customer/supplier returns -> reports.
+- Verify no critical/high data-integrity defects, attach release notes and package checksum, and preserve the stable build and database backup.
+- Keep PR #27 draft until acceptance passes. Do not merge or publish the final Release 1.0 without the user's explicit approval.
