@@ -37,7 +37,7 @@ Integration revision `59ba372a` passed:
 - SQLite backup/restore, corrupt backup rejection and pre-restore rollback tests.
 - Self-contained Windows x64 publish and ZIP packaging.
 
-A subsequent CI change adds a smoke test that launches the published executable in first-run mode and verifies that it creates the LocalAppData SQLite database. That newest smoke-test run must pass before the candidate is considered ready for workstation acceptance.
+Windows validation on integration revision `f7014caa` also passed the packaged-executable smoke test: the published app started in first-run mode, applied migrations and created `%LOCALAPPDATA%\\UnitFlow360\\unitflow360.db`. The package includes the corrected per-user installer and uninstall helper.
 
 ## Known warning
 
