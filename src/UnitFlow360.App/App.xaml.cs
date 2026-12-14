@@ -35,6 +35,12 @@ public partial class App : Application
         try
         {
             DatabaseBootstrapper.InitializeDatabase();
+            if (e.Args.Any(argument => string.Equals(argument, "--smoke-test", StringComparison.OrdinalIgnoreCase)))
+            {
+                Shutdown(0);
+                return;
+            }
+
             var mainWindow = new MainWindow();
             MainWindow = mainWindow;
             mainWindow.Show();
