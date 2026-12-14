@@ -457,7 +457,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasIndex(x => x.DocumentNumber).IsUnique();
             entity.HasIndex(x => new { x.ProductionOrderId, x.DocumentDate });
             entity.HasIndex(x => x.StockMovementId).IsUnique();
-            entity.HasOne<ProductionOrder>().WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ProductionOrder).WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.StockMovementId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ProductionExecutionLine>(entity =>
