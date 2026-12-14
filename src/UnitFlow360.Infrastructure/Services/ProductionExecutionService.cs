@@ -133,7 +133,7 @@ public sealed class ProductionExecutionService
             DocumentNumber = NextExecutionNumber(db, "MI", issueDate),
             DocumentType = "Material Issue",
             ProductionOrderId = order.Id,
-            StockMovement = movement,
+            StockMovementId = movement.Id,
             DocumentDate = issueDate.Date,
             Notes = Clean(notes)
         };
