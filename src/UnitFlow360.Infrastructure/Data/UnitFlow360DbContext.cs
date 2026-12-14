@@ -16,19 +16,27 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
     public DbSet<StockMovementLine> StockMovementLines => Set<StockMovementLine>();
     public DbSet<DispatchDocument> DispatchDocuments => Set<DispatchDocument>();
     public DbSet<DispatchLine> DispatchLines => Set<DispatchLine>();
+    public DbSet<DispatchStatusUpdate> DispatchStatusUpdates => Set<DispatchStatusUpdate>();
+    public DbSet<PackingDocument> PackingDocuments => Set<PackingDocument>();
+    public DbSet<PackingLine> PackingLines => Set<PackingLine>();
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
     public DbSet<PurchaseRequestLine> PurchaseRequestLines => Set<PurchaseRequestLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+    public DbSet<SupplierMaterialReturn> SupplierMaterialReturns => Set<SupplierMaterialReturn>();
+    public DbSet<SupplierMaterialReturnLine> SupplierMaterialReturnLines => Set<SupplierMaterialReturnLine>();
+    public DbSet<BillOfMaterial> BillOfMaterials => Set<BillOfMaterial>();
+    public DbSet<BillOfMaterialLine> BillOfMaterialLines => Set<BillOfMaterialLine>();
+    public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
+    public DbSet<ProductionExecutionDocument> ProductionExecutionDocuments => Set<ProductionExecutionDocument>();
+    public DbSet<ProductionExecutionLine> ProductionExecutionLines => Set<ProductionExecutionLine>();
     public DbSet<PriceListEntry> PriceListEntries => Set<PriceListEntry>();
     public DbSet<SupplierQuotation> SupplierQuotations => Set<SupplierQuotation>();
     public DbSet<SupplierQuotationLine> SupplierQuotationLines => Set<SupplierQuotationLine>();
     public DbSet<PartyMaterialReturn> PartyMaterialReturns => Set<PartyMaterialReturn>();
     public DbSet<PartyMaterialReturnLine> PartyMaterialReturnLines => Set<PartyMaterialReturnLine>();
-    public DbSet<SupplierMaterialReturn> SupplierMaterialReturns => Set<SupplierMaterialReturn>();
-    public DbSet<SupplierMaterialReturnLine> SupplierMaterialReturnLines => Set<SupplierMaterialReturnLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -150,6 +158,18 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<DispatchStatusUpdate>(entity =>
+        {
+            entity.ToTable("DispatchStatusUpdates");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.ReceivedBy).HasMaxLength(150);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.DispatchDocumentId, x.UpdatedAtUtc });
+            entity.HasOne(x => x.DispatchDocument).WithMany()
+                .HasForeignKey(x => x.DispatchDocumentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<DispatchLine>(entity =>
         {
             entity.ToTable("DispatchLines");
@@ -162,8 +182,42 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
                 .HasForeignKey(x => x.DispatchDocumentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.SalesOrderLine).WithMany()
                 .HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.PackingLine).WithMany()
+                .HasForeignKey(x => x.PackingLineId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.DispatchDocumentId);
+            entity.HasIndex(x => x.SalesOrderLineId);
+            entity.HasIndex(x => x.PackingLineId);
+            entity.HasIndex(x => x.ItemId);
+        });
+
+        modelBuilder.Entity<PackingDocument>(entity =>
+        {
+            entity.ToTable("PackingDocuments");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.PackingNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyCodeSnapshot).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PartyNameSnapshot).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => x.PackingNumber).IsUnique();
+            entity.HasIndex(x => new { x.SalesOrderId, x.PackingDate });
+            entity.HasOne(x => x.SalesOrder).WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PackingLine>(entity =>
+        {
+            entity.ToTable("PackingLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.HasOne(x => x.PackingDocument).WithMany(x => x.Lines).HasForeignKey(x => x.PackingDocumentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.PackingDocumentId);
             entity.HasIndex(x => x.SalesOrderLineId);
             entity.HasIndex(x => x.ItemId);
         });
@@ -234,6 +288,23 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         });
+modelBuilder.Entity<SupplierReturnLine>(entity =>
+        {
+            entity.ToTable("SupplierReturnLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.Property(x => x.ReplacementReceivedQuantity).HasPrecision(18, 3);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.HasOne(x => x.SupplierReturn).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.SupplierReturnId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(x => x.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.GoodsReceiptLineId);
+        });
+
         modelBuilder.Entity<GoodsReceiptLine>(entity =>
         {
             entity.ToTable("GoodsReceiptLines");
@@ -312,7 +383,83 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasIndex(x => x.DispatchLineId);
         });
 
-        modelBuilder.Entity<SupplierMaterialReturn>(entity =>
+        modelBuilder.Entity<BillOfMaterial>(entity =>
+        {
+            entity.ToTable("BillOfMaterials");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FinishedItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.FinishedItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.RevisionCode).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.FinishedItemId, x.RevisionCode }).IsUnique();
+            entity.HasIndex(x => new { x.FinishedItemId, x.Status });
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.FinishedItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BillOfMaterialLine>(entity =>
+        {
+            entity.ToTable("BillOfMaterialLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ComponentItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ComponentItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.QuantityPer).HasPrecision(18, 3);
+            entity.Property(x => x.ScrapPercent).HasPrecision(5, 2);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasOne(x => x.BillOfMaterial).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.BillOfMaterialId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ComponentItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.BillOfMaterialId);
+            entity.HasIndex(x => x.ComponentItemId);
+        });
+        modelBuilder.Entity<ProductionOrder>(entity =>
+        {
+            entity.ToTable("ProductionOrders");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OrderNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.FinishedItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.FinishedItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.BomRevisionSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.PlannedQuantity).HasPrecision(18, 3);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => x.OrderNumber).IsUnique();
+            entity.HasIndex(x => x.FinishedItemId);
+            entity.HasIndex(x => x.BillOfMaterialId);
+            entity.HasIndex(x => new { x.Status, x.PlannedStartDate });
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.FinishedItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<BillOfMaterial>().WithMany().HasForeignKey(x => x.BillOfMaterialId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductionExecutionDocument>(entity =>
+        {
+            entity.ToTable("ProductionExecutionDocuments");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentNumber).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.DocumentType).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => x.DocumentNumber).IsUnique();
+            entity.HasIndex(x => new { x.ProductionOrderId, x.DocumentDate });
+            entity.HasIndex(x => x.StockMovementId).IsUnique();
+            entity.HasOne(x => x.ProductionOrder).WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.StockMovementId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ProductionExecutionLine>(entity =>
+        {
+            entity.ToTable("ProductionExecutionLines");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 3);
+            entity.HasOne(x => x.ProductionExecutionDocument).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.ProductionExecutionDocumentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.ProductionExecutionDocumentId);
+            entity.HasIndex(x => x.ItemId);
+        });
+
+modelBuilder.Entity<SupplierMaterialReturn>(entity =>
         {
             entity.ToTable("SupplierMaterialReturns");
             entity.HasKey(x => x.Id);
