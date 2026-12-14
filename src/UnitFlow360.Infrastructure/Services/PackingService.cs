@@ -11,6 +11,9 @@ public sealed record PackableLineRow(int SalesOrderLineId, int ItemId, string It
     string ItemName, string Unit, decimal Ordered, decimal Dispatched, decimal PackedAvailable,
     decimal RemainingToPack);
 public sealed record PackingLineRequest(int SalesOrderLineId, decimal Quantity);
+public sealed record PackingSlipLine(string ItemCode, string ItemName, string Unit, decimal Quantity);
+public sealed record PackingSlipData(string PackingNumber, DateTime PackingDate, string OrderNumber, string PartyCode, string PartyName, string Notes, IReadOnlyList<PackingSlipLine> Lines)
+{ public decimal TotalQuantity => Lines.Sum(x => x.Quantity); }
 public sealed record PackingRegisterRow(string PackingNumber, DateTime PackingDate,
     string OrderNumber, string PartyName, int LineCount, decimal TotalQuantity, string Status);
 
@@ -198,6 +201,26 @@ public sealed class PackingService
         db.SaveChanges();
         transaction.Commit();
         return document.PackingNumber;
+    }
+
+    public PackingSlipData GetPackingSlip(string packingNumber)
+    {
+        if (string.IsNullOrWhiteSpace(packingNumber))
+            throw new InvalidOperationException("Select a packing document.");
+
+        using var db = CreateContext();
+        var document = db.PackingDocuments.AsNoTracking()
+            .Include(x => x.Lines)
+            .Include(x => x.SalesOrder)
+            .SingleOrDefault(x => x.PackingNumber == packingNumber.Trim())
+            ?? throw new InvalidOperationException("Packing document not found.");
+
+        return new PackingSlipData(
+            document.PackingNumber, document.PackingDate, document.SalesOrder!.OrderNumber,
+            document.PartyCodeSnapshot, document.PartyNameSnapshot, document.Notes ?? string.Empty,
+            document.Lines.OrderBy(x => x.ItemCodeSnapshot).ThenBy(x => x.ItemNameSnapshot)
+                .Select(x => new PackingSlipLine(x.ItemCodeSnapshot, x.ItemNameSnapshot,
+                    x.UnitOfMeasureSnapshot, x.Quantity)).ToList());
     }
 
     public IReadOnlyList<PackingRegisterRow> GetRegister(string? search = null)
