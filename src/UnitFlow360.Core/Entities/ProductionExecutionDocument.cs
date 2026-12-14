@@ -6,6 +6,7 @@ public sealed class ProductionExecutionDocument
     public string DocumentNumber { get; set; } = string.Empty;
     public string DocumentType { get; set; } = string.Empty;
     public int ProductionOrderId { get; set; }
+    public ProductionOrder? ProductionOrder { get; set; }
     public int StockMovementId { get; set; }
     public DateTime DocumentDate { get; set; } = DateTime.Today;
     public string? Notes { get; set; }
