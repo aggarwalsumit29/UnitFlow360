@@ -288,24 +288,7 @@ public sealed class UnitFlow360DbContext(DbContextOptions<UnitFlow360DbContext> 
             entity.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         });
-modelBuilder.Entity<SupplierReturnLine>(entity =>
-        {
-            entity.ToTable("SupplierReturnLines");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.ItemCodeSnapshot).HasMaxLength(50).IsRequired();
-            entity.Property(x => x.ItemNameSnapshot).HasMaxLength(200).IsRequired();
-            entity.Property(x => x.UnitOfMeasureSnapshot).HasMaxLength(20).IsRequired();
-            entity.Property(x => x.Quantity).HasPrecision(18, 3);
-            entity.Property(x => x.ReplacementReceivedQuantity).HasPrecision(18, 3);
-            entity.Property(x => x.Reason).HasMaxLength(500);
-            entity.HasOne(x => x.SupplierReturn).WithMany(x => x.Lines)
-                .HasForeignKey(x => x.SupplierReturnId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(x => x.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(x => x.GoodsReceiptLineId);
-        });
-
-        modelBuilder.Entity<GoodsReceiptLine>(entity =>
+modelBuilder.Entity<GoodsReceiptLine>(entity =>
         {
             entity.ToTable("GoodsReceiptLines");
             entity.HasKey(x => x.Id);
