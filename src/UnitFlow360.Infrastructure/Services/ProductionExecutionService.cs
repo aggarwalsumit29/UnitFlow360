@@ -290,7 +290,7 @@ public sealed class ProductionExecutionService
         if (items.Count != ids.Count) throw new InvalidOperationException("A stock movement contains an inactive or missing item.");
         var prefix = $"ST-{date:yyyy}-";
         var last = db.StockMovements.Where(x => x.DocumentNumber.StartsWith(prefix))
-            .Select(x => x.DocumentNumber).OrderByDescending(x => x.DocumentNumber).FirstOrDefault();
+            .Select(x => x.DocumentNumber).OrderByDescending(x => x).FirstOrDefault();
         var next = 1;
         if (last is not null && int.TryParse(last[prefix.Length..], out var parsed)) next = parsed + 1;
         var movement = new StockMovement
