@@ -213,11 +213,120 @@ public sealed class ProductionExecutionService
             UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = quantity
         });
         db.ProductionExecutionDocuments.Add(document);
-        order.Status = produced + quantity >= order.PlannedQuantity ? "Completed" : "InProgress";
+        order.Status = "InProgress";
         order.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
         tx.Commit();
         return document.DocumentNumber;
+    }
+
+    public string ReturnUnusedMaterials(string orderNumber, IEnumerable<ProductionIssueInput> inputs,
+        DateTime returnDate, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        var requested = inputs.ToList();
+        if (requested.Count == 0) throw new InvalidOperationException("Add at least one material return line.");
+        if (requested.Any(x => x.ItemId <= 0 || x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity))
+            throw new InvalidOperationException("Return quantities must be positive and have up to 3 decimal places.");
+        if (requested.GroupBy(x => x.ItemId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("A component can appear only once in a material return document.");
+
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var tx = db.Database.BeginTransaction();
+        var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
+            ?? throw new InvalidOperationException("Production order was not found.");
+        if (order.Status is not ("Released" or "InProgress"))
+            throw new InvalidOperationException("Material can only be returned against a released or in-progress production order.");
+
+        var bom = db.BillOfMaterials.Include(x => x.Lines).Single(x => x.Id == order.BillOfMaterialId);
+        var allowed = bom.Lines.ToDictionary(x => x.ComponentItemId);
+        if (requested.Any(x => !allowed.ContainsKey(x.ItemId)))
+            throw new InvalidOperationException("One or more return lines are not components of this production order.");
+
+        var netIssued = GetIssuedQuantities(db, order.Id);
+        var itemIds = requested.Select(x => x.ItemId).ToList();
+        var items = db.Items.Where(x => itemIds.Contains(x.Id) && x.IsActive).ToDictionary(x => x.Id);
+        if (items.Count != itemIds.Count)
+            throw new InvalidOperationException("A return line refers to an inactive or missing item.");
+
+        foreach (var input in requested)
+        {
+            var availableToReturn = netIssued.GetValueOrDefault(input.ItemId);
+            if (input.Quantity > availableToReturn)
+                throw new InvalidOperationException($"Return quantity for {items[input.ItemId].Code} exceeds the net quantity issued. Available to return: {availableToReturn:0.###}.");
+        }
+
+        var remainingAfterReturn = new Dictionary<int, decimal>(netIssued);
+        foreach (var input in requested)
+            remainingAfterReturn[input.ItemId] = CalculateNetIssuedQuantity(
+                netIssued.GetValueOrDefault(input.ItemId), input.Quantity);
+
+        var produced = GetProducedQuantity(db, order.Id);
+        var supported = CalculateMaximumProducibleQuantity(order.PlannedQuantity,
+            bom.Lines.Select(line => (remainingAfterReturn.GetValueOrDefault(line.ComponentItemId),
+                line.QuantityPer, line.ScrapPercent)));
+        if (produced > supported)
+            throw new InvalidOperationException($"This return would leave insufficient material to support the {produced:0.###} finished units already received. Maximum supported after return: {supported:0.###}.");
+
+        var movement = CreateMovement(db, "Receipt", returnDate,
+            requested.Select(x => (x.ItemId, x.Quantity)), "Production Order " + orderNumber,
+            notes ?? "Unused production material returned to stores");
+        var document = new ProductionExecutionDocument
+        {
+            DocumentNumber = NextExecutionNumber(db, "MR", returnDate),
+            DocumentType = "Material Return",
+            ProductionOrderId = order.Id,
+            StockMovementId = movement.Id,
+            DocumentDate = returnDate.Date,
+            Notes = Clean(notes)
+        };
+        foreach (var input in requested)
+        {
+            var item = items[input.ItemId];
+            document.Lines.Add(new ProductionExecutionLine
+            {
+                ItemId = item.Id, ItemCodeSnapshot = item.Code, ItemNameSnapshot = item.Name,
+                UnitOfMeasureSnapshot = item.UnitOfMeasure, Quantity = input.Quantity
+            });
+        }
+        db.ProductionExecutionDocuments.Add(document);
+        order.Status = "InProgress";
+        order.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+        tx.Commit();
+        return document.DocumentNumber;
+    }
+
+    public void CloseOrder(string orderNumber, DateTime closeDate, string? closeOutNotes = null)
+    {
+        using var db = DatabaseBootstrapper.CreateDbContext();
+        using var tx = db.Database.BeginTransaction();
+        var order = db.ProductionOrders.SingleOrDefault(x => x.OrderNumber == orderNumber)
+            ?? throw new InvalidOperationException("Production order was not found.");
+        if (order.Status is not ("Released" or "InProgress"))
+            throw new InvalidOperationException("Only a released or in-progress production order can be closed.");
+
+        var produced = GetProducedQuantity(db, order.Id);
+        var bom = db.BillOfMaterials.AsNoTracking().Include(x => x.Lines)
+            .Single(x => x.Id == order.BillOfMaterialId);
+        var netIssued = GetIssuedQuantities(db, order.Id);
+        var supported = CalculateMaximumProducibleQuantity(order.PlannedQuantity,
+            bom.Lines.Select(line => (netIssued.GetValueOrDefault(line.ComponentItemId),
+                line.QuantityPer, line.ScrapPercent)));
+        ValidateProductionCloseOut(order.PlannedQuantity, produced, supported);
+
+        var audit = $"Controlled close-out: {closeDate:yyyy-MM-dd}";
+        if (!string.IsNullOrWhiteSpace(closeOutNotes))
+            audit += " — " + closeOutNotes.Trim();
+        order.Notes = string.IsNullOrWhiteSpace(order.Notes)
+            ? audit
+            : (order.Notes.Trim() + Environment.NewLine + audit);
+        if (order.Notes.Length > 1000)
+            throw new InvalidOperationException("Close-out notes would exceed the 1000-character production order limit.");
+        order.Status = "Completed";
+        order.UpdatedAtUtc = DateTime.UtcNow;
+        db.SaveChanges();
+        tx.Commit();
     }
 
     public IReadOnlyList<ProductionExecutionDocumentRow> GetExecutionRegister(string? orderNumber = null)
@@ -270,10 +379,34 @@ public sealed class ProductionExecutionService
 
     private static Dictionary<int, decimal> GetIssuedQuantities(UnitFlow360DbContext db, int productionOrderId)
     {
-        return db.ProductionExecutionDocuments.AsNoTracking()
+        var issued = db.ProductionExecutionDocuments.AsNoTracking()
             .Where(x => x.ProductionOrderId == productionOrderId && x.DocumentType == "Material Issue")
             .SelectMany(x => x.Lines.Select(line => new { line.ItemId, line.Quantity }))
             .ToList().GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var returned = db.ProductionExecutionDocuments.AsNoTracking()
+            .Where(x => x.ProductionOrderId == productionOrderId && x.DocumentType == "Material Return")
+            .SelectMany(x => x.Lines.Select(line => new { line.ItemId, line.Quantity }))
+            .ToList().GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        return issued.ToDictionary(x => x.Key, x => CalculateNetIssuedQuantity(x.Value, returned.GetValueOrDefault(x.Key)));
+    }
+
+    public static decimal CalculateNetIssuedQuantity(decimal grossIssued, decimal previouslyReturned)
+    {
+        if (grossIssued < 0 || previouslyReturned < 0 || previouslyReturned > grossIssued)
+            throw new ArgumentOutOfRangeException(nameof(previouslyReturned),
+                "Returned quantity must be between zero and the quantity issued.");
+        return grossIssued - previouslyReturned;
+    }
+
+    public static void ValidateProductionCloseOut(decimal plannedQuantity, decimal producedQuantity,
+        decimal materialSupportedQuantity)
+    {
+        if (plannedQuantity <= 0 || producedQuantity < 0 || materialSupportedQuantity < 0)
+            throw new ArgumentOutOfRangeException(nameof(plannedQuantity));
+        if (producedQuantity != plannedQuantity)
+            throw new InvalidOperationException($"Production cannot be closed until the full planned quantity is received. Planned: {plannedQuantity:0.###}; produced: {producedQuantity:0.###}.");
+        if (materialSupportedQuantity < plannedQuantity)
+            throw new InvalidOperationException("Net issued materials after returns do not support the completed production quantity.");
     }
 
     private static decimal GetProducedQuantity(UnitFlow360DbContext db, int productionOrderId)
