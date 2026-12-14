@@ -191,7 +191,7 @@ public sealed class ProductionExecutionService
             DocumentNumber = NextExecutionNumber(db, "FG", receiptDate),
             DocumentType = "Finished Receipt",
             ProductionOrderId = order.Id,
-            StockMovement = movement,
+            StockMovementId = movement.Id,
             DocumentDate = receiptDate.Date,
             Notes = Clean(notes)
         };
