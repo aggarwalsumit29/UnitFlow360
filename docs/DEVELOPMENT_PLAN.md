@@ -156,3 +156,20 @@ Final hardening still required:
 - Re-run Windows CI after patched cryptography dependency pins and confirm vulnerability warnings are cleared.
 - Investigate SDK 11 single-file warning for Roslyn BuildHost `.deps.json` and `.runtimeconfig.json` files; the packaged app includes the executable and BuildHost configuration files, but runtime validation is still required.
 - Complete Windows user-acceptance testing, including backup/restore and real workflow checks.
+
+
+## Release 1.0 scope freeze and integration gate (14 December 2026)
+
+The approved Release 1.0 scope includes complete order management, inventory, procurement **and manufacturing**. Manufacturing is not deferred to a later release. The operating model is Windows desktop, single user, offline-first, local SQLite.
+
+The integration branch is `integration/release-1.0-final`, created from current `main` to preserve the stable branch. The cumulative candidate `development/production-execution-batch-22` is retained as a source branch; it is not safe to merge directly because it diverges from current main and duplicates supplier-return models already present on main.
+
+Release gate sequence:
+1. Reconcile the cumulative candidate with current main, preserving existing main-only work and consolidating supplier-return entities/tables/migrations.
+2. Implement production material returns and controlled close-out against the existing production execution model.
+3. Reconcile EF migrations and model snapshot; run clean-database and upgrade-database checks.
+4. Run complete Windows CI (restore, build, all tests, self-contained x64 publish and package).
+5. Validate offline clean install, existing database upgrade, backup/restore and complete order-to-dispatch and production workflows on Windows 10/11.
+6. Preserve stable build/database backups; prepare release notes and package checksum. Final merge/release requires explicit user approval.
+
+Do not mark any item complete solely because code exists or CI passes. Do not expand the frozen scope. Record each newly found gap against an approved requirement or defer it explicitly.
