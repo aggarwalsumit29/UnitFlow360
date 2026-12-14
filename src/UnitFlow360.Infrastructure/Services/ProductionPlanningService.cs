@@ -165,7 +165,7 @@ public sealed class ProductionPlanningService
         return bom.Lines.OrderBy(x => x.ComponentItemCodeSnapshot).Select(line =>
         {
             var onHand = movementLines.Where(x => x.ItemId == line.ComponentItemId).Sum(x =>
-                x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
+                x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
             var held = reserved.GetValueOrDefault(line.ComponentItemId);
