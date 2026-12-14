@@ -4,11 +4,17 @@ using UnitFlow360.Infrastructure.Data;
 
 namespace UnitFlow360.Infrastructure.Services;
 
-public sealed record ProductionItemOption(int Id, string Code, string Name, string Unit);
+public sealed record ProductionItemOption(int Id, string Code, string Name, string Unit)
+{
+    public string DisplayName => $"{Code} - {Name}";
+}
 public sealed record BomComponentInput(int ComponentItemId, decimal QuantityPer, decimal ScrapPercent, string? Notes = null);
 public sealed record BillOfMaterialListRow(int Id, int FinishedItemId, string FinishedItemCode,
     string FinishedItemName, string RevisionCode, string Status, DateTime EffectiveFrom,
-    DateTime? EffectiveTo, int ComponentCount);
+    DateTime? EffectiveTo, int ComponentCount)
+{
+    public string DisplayName => $"{FinishedItemCode} - {FinishedItemName} / Rev {RevisionCode} [{Status}]";
+}
 public sealed record MaterialRequirementRow(int ComponentItemId, string ItemCode, string ItemName,
     string Unit, decimal QuantityPer, decimal ScrapPercent, decimal RequiredQuantity,
     decimal OnHand, decimal Reserved, decimal Available, decimal Shortage);
