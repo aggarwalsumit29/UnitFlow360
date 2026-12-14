@@ -114,14 +114,16 @@ public sealed class DatabaseBackupService
             DataSource = sourcePath,
             Mode = SqliteOpenMode.ReadWrite,
             Cache = SqliteCacheMode.Shared,
-            ForeignKeys = true
+            ForeignKeys = true,
+            Pooling = false
         }.ToString();
         var destinationConnectionString = new SqliteConnectionStringBuilder
         {
             DataSource = destinationPath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
-            ForeignKeys = true
+            ForeignKeys = true,
+            Pooling = false
         }.ToString();
 
         using var source = new SqliteConnection(sourceConnectionString);
