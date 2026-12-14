@@ -75,6 +75,14 @@ public partial class MainWindow : Window
         LoadDashboard();
     }
 
+    private void OpenProductionExecution_Click(object sender, RoutedEventArgs e)
+    {
+        new ProductionExecutionWindow { Owner = this }.ShowDialog();
+        LoadInventory();
+        LoadItemLedger();
+        LoadDashboard();
+    }
+
     private void LoadInventory()
     {
         if (InventoryGrid is null) return;
