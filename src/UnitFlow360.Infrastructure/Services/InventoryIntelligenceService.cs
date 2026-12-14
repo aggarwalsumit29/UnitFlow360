@@ -72,11 +72,11 @@ public sealed class InventoryIntelligenceService
         var rows = items.Select(item =>
         {
             var lines = movementLines.Where(x => x.ItemId == item.Id).ToList();
-            var onHand = lines.Sum(x => x.MovementType is "Opening" or "Receipt" or "Adjustment"
+            var onHand = lines.Sum(x => x.MovementType is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" or "QuarantineRelease"
                 ? x.Quantity : x.MovementType is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.MovementType == "StocktakeDelta" ? x.Quantity : 0m);
             var reserved = reservations.GetValueOrDefault(item.Id);
-            var lastInbound = lines.Where(x => x.MovementType is "Opening" or "Receipt" or "Adjustment" && x.Quantity > 0)
+            var lastInbound = lines.Where(x => x.MovementType is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" or "QuarantineRelease" && x.Quantity > 0)
                 .Select(x => (DateTime?)x.MovementDate.Date).Max();
             var lastMovement = lines.Select(x => (DateTime?)x.MovementDate.Date).Max();
             var stockAge = onHand > 0 && lastInbound.HasValue
