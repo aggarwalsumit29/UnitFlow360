@@ -1,13 +1,9 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using UnitFlow360.Infrastructure.Data;
 
 #nullable disable
 
 namespace UnitFlow360.Infrastructure.Migrations;
 
-[DbContext(typeof(UnitFlow360DbContext))]
-[Migration("20261214113000_NormalizeProductionExecutionForeignKeys")]
 public partial class NormalizeProductionExecutionForeignKeys : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
