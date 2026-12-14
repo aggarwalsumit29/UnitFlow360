@@ -8,7 +8,8 @@ public sealed record SupplierReturnableLine(int GoodsReceiptId, int GoodsReceipt
     string PurchaseOrderNumber, int ItemId, string ItemCode, string ItemName, string Unit,
     decimal AcceptedQuantity, decimal PreviouslyReturned, decimal PendingReturn);
 public sealed record SupplierReturnLineInput(int GoodsReceiptLineId, decimal Quantity, string? Reason = null);
-public sealed record SupplierReturnDetailLine(int Id, string ItemCode, string ItemName, string Unit, decimal ReturnedQuantity, decimal ReplacementReceivedQuantity, decimal ReplacementPendingQuantity);\npublic sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate,
+public sealed record SupplierReturnDetailLine(int Id, string ItemCode, string ItemName, string Unit, decimal ReturnedQuantity, decimal ReplacementReceivedQuantity, decimal ReplacementPendingQuantity);
+public sealed record SupplierReturnRegisterRow(string ReturnNumber, DateTime ReturnDate,
     string SupplierName, string GoodsReceiptNumber, string ReturnType, string Status,
     int LineCount, decimal ReturnedQuantity, decimal ReplacementPendingQuantity);
 
