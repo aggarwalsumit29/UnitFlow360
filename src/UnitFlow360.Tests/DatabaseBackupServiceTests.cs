@@ -40,7 +40,7 @@ public sealed class DatabaseBackupServiceTests
             Assert.Equal(backup, service.BackupDatabase(backup));
             Assert.Equal("before backup", ReadValue(backup));
 
-            using (var connection = new SqliteConnection($"Data Source={database}"))
+            using (var connection = new SqliteConnection($"Data Source={database};Pooling=False"))
             {
                 connection.Open();
                 using var command = connection.CreateCommand();
@@ -96,7 +96,7 @@ public sealed class DatabaseBackupServiceTests
             var service = new DatabaseBackupService(database, () => { });
             service.BackupDatabase(backup);
 
-            using (var connection = new SqliteConnection($"Data Source={database}"))
+            using (var connection = new SqliteConnection($"Data Source={database};Pooling=False"))
             {
                 connection.Open();
                 using var command = connection.CreateCommand();
