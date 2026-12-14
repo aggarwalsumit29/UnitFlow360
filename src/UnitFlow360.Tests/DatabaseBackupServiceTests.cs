@@ -84,6 +84,38 @@ public sealed class DatabaseBackupServiceTests
     }
 
     [Fact]
+    public void Restore_migration_failure_rolls_back_to_pre_restore_database()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "UnitFlow360-BackupTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var database = Path.Combine(directory, "unitflow360.db");
+            var backup = Path.Combine(directory, "manual-backup.db");
+            CreateDatabase(database, "before backup");
+            var service = new DatabaseBackupService(database, () => { });
+            service.BackupDatabase(backup);
+
+            using (var connection = new SqliteConnection($"Data Source={database}"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "UPDATE Inventory SET Value = 'keep this version' WHERE Id = 1;";
+                command.ExecuteNonQuery();
+            }
+
+            var failingService = new DatabaseBackupService(database,
+                () => throw new InvalidOperationException("simulated migration failure"));
+            Assert.Throws<InvalidOperationException>(() => failingService.RestoreDatabase(backup));
+            Assert.Equal("keep this version", ReadValue(database));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Active_database_cannot_be_selected_as_its_own_backup()
     {
         var directory = Path.Combine(Path.GetTempPath(), "UnitFlow360-BackupTests-" + Guid.NewGuid().ToString("N"));
