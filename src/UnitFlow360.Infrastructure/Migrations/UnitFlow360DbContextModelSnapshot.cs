@@ -15,6 +15,52 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
         modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
         modelBuilder.HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+            b.Property<DateTime>("DocumentDate").HasColumnType("TEXT");
+            b.Property<string>("DocumentNumber").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("DocumentType").IsRequired().HasMaxLength(30).HasColumnType("TEXT");
+            b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("TEXT");
+            b.Property<int>("ProductionOrderId").HasColumnType("INTEGER");
+            b.Property<int>("StockMovementId").HasColumnType("INTEGER");
+            b.HasKey("Id");
+            b.HasIndex("DocumentNumber").IsUnique();
+            b.HasIndex("ProductionOrderId", "DocumentDate");
+            b.HasIndex("StockMovementId").IsUnique();
+            b.ToTable("ProductionExecutionDocuments");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionLine", b =>
+        {
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+            b.Property<int>("ProductionExecutionDocumentId").HasColumnType("INTEGER");
+            b.Property<int>("ItemId").HasColumnType("INTEGER");
+            b.Property<string>("ItemCodeSnapshot").IsRequired().HasMaxLength(50).HasColumnType("TEXT");
+            b.Property<string>("ItemNameSnapshot").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+            b.Property<string>("UnitOfMeasureSnapshot").IsRequired().HasMaxLength(20).HasColumnType("TEXT");
+            b.Property<decimal>("Quantity").HasPrecision(18, 3).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("ProductionExecutionDocumentId");
+            b.HasIndex("ItemId");
+            b.ToTable("ProductionExecutionLines");
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.ProductionOrder", null).WithMany()
+                .HasForeignKey("ProductionOrderId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.StockMovement", null).WithMany()
+                .HasForeignKey("StockMovementId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionLine", b =>
+        {
+            b.HasOne("UnitFlow360.Core.Entities.ProductionExecutionDocument", "ProductionExecutionDocument").WithMany("Lines")
+                .HasForeignKey("ProductionExecutionDocumentId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("UnitFlow360.Core.Entities.Item", null).WithMany()
+                .HasForeignKey("ItemId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            b.Navigation("ProductionExecutionDocument");
+        });
+
         modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b =>
         {
             b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -653,6 +699,7 @@ partial class UnitFlow360DbContextModelSnapshot : ModelSnapshot
             b.Navigation("StockMovement"); b.Navigation("Item");
         });
         modelBuilder.Entity("UnitFlow360.Core.Entities.BillOfMaterial", b => b.Navigation("Lines"));
+        modelBuilder.Entity("UnitFlow360.Core.Entities.ProductionExecutionDocument", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.PurchaseRequest", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierReturn", b => b.Navigation("Lines"));
         modelBuilder.Entity("UnitFlow360.Core.Entities.SupplierQuotation", b => b.Navigation("Lines"));
