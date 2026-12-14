@@ -66,7 +66,7 @@ public sealed class ReplenishmentPlanningService
         var rows = items.Select(item =>
         {
             var onHand = movementLines.Where(x => x.ItemId == item.Id).Sum(x =>
-                x.Type is "Opening" or "Receipt" or "Adjustment" ? x.Quantity
+                x.Type is "Opening" or "Receipt" or "Adjustment" or "QuarantineRelease" ? x.Quantity
                 : x.Type is "Issue" or "AdjustmentOut" ? -x.Quantity
                 : x.Type == "StocktakeDelta" ? x.Quantity : 0m);
             var reserved = reservations.GetValueOrDefault(item.Id);
